@@ -1,39 +1,41 @@
 <!--
 ================================================================================
-SIPENA9 - SISTEM PRESENSI SMAN 9 SURABAYA (VERSI UTUH & TERLENGKAP - SSO TERPADU)
+SIPENA9 - SISTEM PRESENSI SMAN 9 SURABAYA (VERSI UTUH, TERBARU & TERLENGKAP)
 TERHUBUNG KE 1 PROYEK SUPABASE TERPUSAT + SAME-ORIGIN SSO GITHUB PAGES
 TEMA: SKY & OCEAN BLUE | FONT: POPPINS (RINGKAS & ELEGAN) | IKON SISTEM BAWAAN
 ================================================================================
-Seluruh Fitur Aplikasi Dipertahankan 100%:
-- Tema Sky & Ocean Blue dengan font Poppins skala ringkas & responsif HP/Desktop.
-- Ikon sekolah bawaan sistem + SVG favicon inline (tanpa perlu upload gambar).
-- Menu "Profil Saya" tepat di bawah menu "Dashboard" (identitas SSO, ganti password,
-  status kunci perangkat Anti Titip Absen, dan panduan instalasi PWA).
-- Pengaturan Tulisan Berjalan (Marquee) & saklar Berjalan/Diam di Pengaturan Sistem.
-- Pengaturan "Mode & Kalender Libur" ON/OFF Global & Per Angkatan (X, XI, XII).
-- Role Wali Kelas otomatis membuka rekap absensi siswa sesuai kelas binaannya.
-- Shape Rekap Laporan & Filter Data kompak dengan panah buka-tutup (collapsible).
-- Filter Rekap Server-Side: Hari Ini, 7 Hari Terakhir, Bulan Ini, Semester Ini,
-  Semester Lalu, dan Semua Waktu (bisa memantau penuh 1 semester).
-- Checklist Edit & Hapus Massal pada Rekap Laporan (khusus Admin).
-- Validasi GPS anti-fake + tombol Segarkan GPS + anti klik ganda.
-- Anti Titip Absen (1 Akun 1 HP selama 30 menit):
-    * Perangkat HP yang sudah dipakai 1 siswa terkunci 30 menit (tidak bisa dipakai
-      siswa lain walaupun sudah logout & login ulang lewat Portal SSO).
-    * Akun siswa yang aktif di 1 HP terkunci 30 menit (tidak bisa login/absen di
-      HP kedua secara bersamaan).
-    * Kunci perangkat TIDAK ikut terhapus saat Logout; dapat direset Admin/Staff
-      lewat tombol Reset Perangkat di menu Kelola Pengguna.
-- Alur Portal SSO Penuh:
-    * Saat SIPENA9 dibuka tanpa sesi aktif di domain live -> otomatis redirect
-      ke tampilan Portal SSO sebelum login (../portal/).
-    * Saat Logout dari SIPENA9 -> sesi SSO ditutup & otomatis kembali ke
-      tampilan Portal SSO sebelum login (../portal/).
-- Optimasi Skala 1.000 Siswa:
-    * Cek absen harian 1 baris (apiCekAbsenHariIni), tanpa tarik riwayat penuh.
-    * Cache ringan sipena_settings 5 menit di sessionStorage (tanpa API Key WA).
-    * Simpan presensi/izin lebih dulu + kirim WA non-blocking via Edge Function.
-    * Dispensasi multi-hari, Broadcast WA massal, Import Safe Merge & Export Excel/PDF.
+Fitur Lengkap yang Tercakup:
+1. Tema Sky & Ocean Blue dengan font Poppins skala ringkas & responsif HP/Desktop.
+2. Ikon sekolah bawaan sistem + SVG favicon inline (logo kustom opsional tetap ada).
+3. Alur SSO 1 Pintu Penuh:
+   - Saat dibuka tanpa sesi SSO aktif di GitHub Pages -> otomatis dialihkan ke
+     tampilan Portal SSO sebelum login (../portal/).
+   - Saat Logout -> sesi SSO ditutup & otomatis kembali ke tampilan Portal SSO
+     sebelum login (../portal/).
+   - Tanpa menu/tautan "Lupa Password" mandiri (reset dilakukan Admin di Portal).
+4. Anti Titip Absen (1 Akun 1 HP selama 30 menit):
+   - ID perangkat & masa jeda lokal TIDAK dihapus saat Logout.
+   - Verifikasi 2 arah melalui RPC server `sipena_check_and_lock_device`:
+     * 1 HP tidak bisa dipakai siswa lain meski sudah logout & login ulang.
+     * 1 akun siswa tidak bisa pindah ke HP lain selama masa jeda.
+   - Aman untuk pemilik sah HP (placeholder '__other__' tetap dicek ulang ke server).
+   - Admin / Staff / Guru BK dapat mereset kunci perangkat lewat Kelola Pengguna.
+5. Pembatasan Role Ketat & Sinkronisasi Skema SQL Pusat:
+   - Super Admin (`all:admin`) : Akses penuh + kelola `sipena_secrets` & cadangan CRUD.
+   - Staff / Guru BK / Admin   : Operasional, rekap sekolah, dispensasi, reset HP.
+   - Wali Kelas (mis. X-1)     : HANYA melihat rekap siswa kelas X-1 (read-only).
+   - Siswa                     : Validasi GPS, izin/sakit, profil & riwayat pribadi.
+6. Optimasi Skala 1.000 Siswa & Rekap 1 Semester Penuh:
+   - Cek absen harian 1 baris (`apiCekAbsenHariIni`) tanpa tarik riwayat penuh.
+   - Cache ringan `sipena_settings` 5 menit di `sessionStorage` (tanpa API Key WA).
+   - Simpan presensi/izin lebih dulu + kirim WA non-blocking via Edge Function `send-wa`.
+   - Default WA Hadir Tepat Waktu = Nonaktif (hanya Terlambat, Izin, & Alpa).
+   - Rekap Laporan dengan filter server: Hari Ini, 7 Hari Terakhir, Bulan Ini,
+     Semester Ini, Semester Lalu, dan Semua Waktu + paginasi cepat.
+   - Ekspor Excel & PDF membaca penuh dari `currentFilteredData` (aman saat paginasi).
+   - Pengaturan Tulisan Berjalan (Marquee), Mode & Kalender Libur Global + Per
+     Angkatan (X, XI, XII), Dispensasi Multi-hari, Broadcast Massal, Checklist Edit
+     & Hapus Massal Rekap, Import Safe Merge, & Panduan Instalasi PWA.
 ================================================================================
 -->
 <!DOCTYPE html>
@@ -55,7 +57,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- External JS Libraries (versi SDK disamakan dengan Portal SSO) -->
+    <!-- External JS Libraries (versi Supabase SDK seragam dengan Portal SSO) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -953,7 +955,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         }
 
         .rekap-table-scroll {
-            max-height: calc(100vh - 245px);
+            max-height: calc(100vh - 260px);
             min-height: 260px;
             overflow: auto;
         }
@@ -1034,7 +1036,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             border-bottom: 3px solid var(--brand-accent);
         }
 
-        /* Halaman Login Fallback (untuk Mode Preview / ?local_login=1 / Sandbox) */
+        /* Halaman Login Fallback (hanya tampil di Mode Preview, sandbox preview, atau ?local_login=1) */
         .login-wrapper {
             min-height: 100vh;
             display: flex;
@@ -1174,6 +1176,20 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         .bt-process { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
         .bt-skip { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
 
+        /* Bar Paginasi Kompak */
+        .table-pager {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            background: #f8fbff;
+            border-top: 1px solid #e2effa;
+            font-size: 0.72rem;
+            color: #64748b;
+        }
+
         .modal-content {
             border: none;
             border-radius: 16px;
@@ -1215,6 +1231,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
     <!-- VIEW: LOGIN FALLBACK (hanya tampil di Mode Preview, sandbox preview, atau ?local_login=1) -->
     <!-- Pada deployment GitHub Pages normal, tanpa sesi SSO otomatis dialihkan ke Portal SSO sebelum login -->
+    <!-- Sesuai permintaan: tanpa tautan "Lupa Password" mandiri; hubungi Admin / TU SMAN 9 Surabaya -->
     <div id="loginView" class="login-wrapper hidden">
         <div class="container">
             <div class="row justify-content-center">
@@ -1235,7 +1252,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <label id="lblLoginIdentifier" class="form-label small fw-semibold text-secondary mb-1">Email atau NIS Siswa</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-white border-end-0" style="border-radius: 10px 0 0 10px; border-color: #cbd5e1;"><i class="fas fa-user" style="color: #0284c7;"></i></span>
-                                    <input type="text" id="loginUsername" class="form-control border-start-0 ps-0" style="border-radius: 0 10px 10px 0;" placeholder="Email guru/admin atau NIS..." oninput="updateLoginHint()" required>
+                                    <input type="text" id="loginUsername" class="form-control border-start-0 ps-0" style="border-radius: 0 10px 10px 0;" placeholder="Email guru/admin atau NIS..." autocomplete="username" oninput="updateLoginHint()" required>
                                 </div>
                                 <small id="loginEmailHint" class="text-primary d-block mt-1 hidden" style="font-size: 0.72rem;"></small>
                             </div>
@@ -1243,7 +1260,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <label class="form-label small fw-semibold text-secondary mb-1">Password</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-white border-end-0" style="border-radius: 10px 0 0 10px; border-color: #cbd5e1;"><i class="fas fa-lock" style="color: #0284c7;"></i></span>
-                                    <input type="password" id="loginPassword" class="form-control border-start-0 ps-0" style="border-radius: 0 10px 10px 0;" placeholder="••••••••" required>
+                                    <input type="password" id="loginPassword" class="form-control border-start-0 ps-0" style="border-radius: 0 10px 10px 0;" placeholder="••••••••" autocomplete="current-password" required>
                                 </div>
                             </div>
 
@@ -1256,6 +1273,9 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                             <div class="text-center mt-1 small text-muted" style="font-size: 0.78rem;">
                                 <i class="fas fa-shield-alt text-success me-1"></i> Anti Titip Absen: 1 Akun 1 HP (30 Menit)
+                            </div>
+                            <div class="text-center mt-2 text-muted" style="font-size: 0.72rem;">
+                                Kendala masuk akun? Hubungi <strong>Admin / TU SMAN 9 Surabaya</strong>.
                             </div>
                         </form>
                     </div>
@@ -1305,7 +1325,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     <a href="../portal/" class="btn btn-portal-theme js-portal-link" title="Kembali ke Launcher Portal SSO">
                         <i class="fas fa-th-large"></i><span class="d-none d-sm-inline ms-1">Portal</span>
                     </a>
-                    <button class="btn btn-logout-theme" onclick="handleLogout()" title="Logout & Kembali ke Portal SSO"><i class="fas fa-power-off"></i><span class="d-none d-sm-inline ms-1">Logout</span></button>
+                    <button type="button" class="btn btn-logout-theme" onclick="handleLogout()" title="Logout & Kembali ke Portal SSO"><i class="fas fa-power-off"></i><span class="d-none d-sm-inline ms-1">Logout</span></button>
                 </div>
             </div>
 
@@ -1385,15 +1405,15 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                     <div id="absenButtonContainer" class="row justify-content-center">
                         <div class="col-md-6 text-center">
-                            <button id="btnDatang" class="btn btn-success w-100 py-3 shadow-sm mb-2" style="font-size: 0.92rem;" onclick="submitAbsen()" disabled><i class="fas fa-fingerprint me-1"></i> REKAM KEHADIRAN SEKARANG</button>
-                            <button id="btnIzin" class="btn btn-outline-info w-100 py-2" onclick="promptIzin()"><i class="fas fa-envelope-open-text me-1"></i> AJUKAN IZIN / SAKIT</button>
+                            <button type="button" id="btnDatang" class="btn btn-success w-100 py-3 shadow-sm mb-2" style="font-size: 0.92rem;" onclick="submitAbsen()" disabled><i class="fas fa-fingerprint me-1"></i> REKAM KEHADIRAN SEKARANG</button>
+                            <button type="button" id="btnIzin" class="btn btn-outline-info w-100 py-2" onclick="promptIzin()"><i class="fas fa-envelope-open-text me-1"></i> AJUKAN IZIN / SAKIT</button>
                             <small class="d-block text-center mt-2 text-muted" style="font-size: 0.76rem;">Kehadiran (Hadir/Terlambat) wajib menggunakan GPS area sekolah. Untuk Izin dapat diajukan dari mana saja.</small>
                         </div>
                     </div>
                     <div id="absenStatusContainer" class="hidden"></div>
                 </div>
 
-                <!-- HALAMAN DISPENSASI (ADMIN / STAFF) -->
+                <!-- HALAMAN DISPENSASI (ADMIN / STAFF / GURU BK) -->
                 <div id="pageDispensasi" class="card card-custom p-3 p-md-4 mb-4 hidden">
                     <div class="mb-3 pb-2 border-bottom" style="border-color: #e2effa !important;">
                         <h4 class="section-title">Kelola Dispensasi Multi-hari</h4>
@@ -1479,7 +1499,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <h6 class="fw-bold text-success mb-2" style="font-size: 0.9rem;"><i class="fas fa-pen me-1"></i> Tulis Pesan</h6>
                                 <p class="small text-muted mb-2" style="font-size: 0.78rem;">Variabel yang bisa digunakan: <code>{nama}</code> (Nama Siswa), <code>{kelas}</code> (Kelas Siswa)</p>
                                 <textarea id="bcPesan" class="form-control mb-3" rows="6" placeholder="Halo {nama} dari kelas {kelas}, besok wajib membawa perlengkapan olahraga!"></textarea>
-                                <button class="btn btn-warning w-100" onclick="submitBroadcast(event)"><i class="fas fa-paper-plane me-1"></i> Mulai Broadcast Sekarang</button>
+                                <button type="button" class="btn btn-warning w-100" onclick="submitBroadcast(event)"><i class="fas fa-paper-plane me-1"></i> Mulai Broadcast Sekarang</button>
                             </div>
                         </div>
                     </div>
@@ -1495,11 +1515,11 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         </div>
 
                         <div class="log-area" id="bcLogArea"></div>
-                        <button id="btnResetBroadcast" class="btn btn-primary mt-3 w-100 hidden" onclick="resetBroadcastUI()">Kirim Broadcast Baru</button>
+                        <button type="button" id="btnResetBroadcast" class="btn btn-primary mt-3 w-100 hidden" onclick="resetBroadcastUI()">Kirim Broadcast Baru</button>
                     </div>
                 </div>
 
-                <!-- HALAMAN REKAP LAPORAN (ADMIN / STAFF / WALI KELAS / SISWA) -->
+                <!-- HALAMAN REKAP LAPORAN (ADMIN / STAFF / GURU BK / WALI KELAS / SISWA) -->
                 <div id="pageRiwayat" class="hidden">
                     <!-- Kartu Header & Aksi Rekap (Kompak & Dapat Buka / Tutup) -->
                     <div class="card card-custom rekap-header-compact">
@@ -1514,10 +1534,10 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                             <div class="collapse-section-inner">
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                                     <div class="d-flex flex-wrap gap-1">
-                                        <button class="btn btn-outline-primary btn-sm btn-compact" onclick="loadData()"><i class="fas fa-sync me-1"></i>Muat Ulang</button>
-                                        <button class="btn btn-success btn-sm btn-compact" onclick="exportKeExcel()"><i class="fas fa-file-excel me-1"></i>Excel</button>
-                                        <button class="btn btn-dark btn-sm btn-compact" onclick="exportKePDF()"><i class="fas fa-file-pdf me-1"></i>PDF</button>
-                                        <button class="btn btn-danger btn-sm btn-compact hidden" id="btnHapusRekap" onclick="hapusRekapMassal()" title="Hapus semua data sesuai filter"><i class="fas fa-trash me-1"></i>Hapus Data</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm btn-compact" onclick="loadData()"><i class="fas fa-sync me-1"></i>Muat Ulang</button>
+                                        <button type="button" class="btn btn-success btn-sm btn-compact" onclick="exportKeExcel()"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                        <button type="button" class="btn btn-dark btn-sm btn-compact" onclick="exportKePDF()"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                        <button type="button" class="btn btn-danger btn-sm btn-compact hidden" id="btnHapusRekap" onclick="hapusRekapMassal()" title="Hapus semua data sesuai filter"><i class="fas fa-trash me-1"></i>Hapus Data</button>
                                     </div>
 
                                     <!-- Ringkasan Cepat Pill -->
@@ -1603,14 +1623,14 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         </div>
                     </div>
 
-                    <!-- Kartu Tabel Laporan -->
+                    <!-- Kartu Tabel Laporan + Paginasi Ringan untuk Rekap 1 Semester -->
                     <div class="card card-custom p-0 overflow-hidden mb-3">
                         <div class="table-responsive rekap-table-scroll">
                             <table class="table table-hover table-theme align-middle mb-0" id="mainReportTable">
                                 <thead>
                                     <tr>
                                         <th id="thCheckAbsensi" class="text-center hidden" style="width: 44px;">
-                                            <input type="checkbox" id="checkAllAbsensi" class="form-check-input m-0" onclick="toggleSelectAllAbsensi()" title="Pilih semua yang tampil">
+                                            <input type="checkbox" id="checkAllAbsensi" class="form-check-input m-0" onclick="toggleSelectAllAbsensi()" title="Pilih semua di halaman ini">
                                         </th>
                                         <th>Waktu</th>
                                         <th>Nama Siswa</th>
@@ -1625,9 +1645,22 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 </tbody>
                             </table>
                         </div>
-                        <div class="px-3 py-1 bg-white border-top small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-color: #e6eef6 !important; font-size: 0.72rem;">
+                        <div class="table-pager">
                             <span id="tableCountInfo">Menampilkan 0 data</span>
-                            <span class="badge rounded-pill" style="background: #eaf3fb; color: #0277bd;">WIB (Asia/Jakarta)</span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <select id="rekapPageSize" class="form-select form-select-sm" style="width: auto; min-height: 26px; padding: 2px 1.8rem 2px 8px !important; font-size: 0.7rem;" onchange="onRekapPageSizeChange()">
+                                    <option value="100" selected>100 / hal</option>
+                                    <option value="250">250 / hal</option>
+                                    <option value="500">500 / hal</option>
+                                    <option value="0">Semua</option>
+                                </select>
+                                <div class="d-flex align-items-center gap-1" id="rekapPagerBtns">
+                                    <button type="button" id="rekapPrevBtn" class="btn btn-outline-secondary btn-sm btn-compact" onclick="changeRekapPage(-1)"><i class="fas fa-chevron-left"></i></button>
+                                    <span id="rekapPageLabel" class="px-1 fw-semibold text-dark" style="font-size: 0.71rem;">1 / 1</span>
+                                    <button type="button" id="rekapNextBtn" class="btn btn-outline-secondary btn-sm btn-compact" onclick="changeRekapPage(1)"><i class="fas fa-chevron-right"></i></button>
+                                </div>
+                                <span class="badge rounded-pill" style="background: #eaf3fb; color: #0277bd;">WIB (Asia/Jakarta)</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1654,9 +1687,9 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         <div class="col-md-6">
                             <form onsubmit="submitGantiPassword(event)" class="soft-panel p-3 p-md-4 h-100">
                                 <h6 class="fw-bold mb-3" style="color: #0277bd; font-size: 0.9rem;"><i class="fas fa-key me-1"></i> Ubah Password Akun SSO</h6>
-                                <div class="mb-3"><label class="form-label fw-semibold small text-muted mb-1">Password Lama</label><input type="password" id="profilOldPass" class="form-control" required></div>
-                                <div class="mb-3"><label class="form-label fw-semibold small text-success mb-1">Password Baru</label><input type="password" id="profilNewPass" class="form-control" minlength="6" required></div>
-                                <div class="mb-4"><label class="form-label fw-semibold small text-danger mb-1">Konfirmasi Password Baru</label><input type="password" id="profilConfirmPass" class="form-control" minlength="6" required></div>
+                                <div class="mb-3"><label class="form-label fw-semibold small text-muted mb-1">Password Lama</label><input type="password" id="profilOldPass" class="form-control" autocomplete="current-password" required></div>
+                                <div class="mb-3"><label class="form-label fw-semibold small text-success mb-1">Password Baru</label><input type="password" id="profilNewPass" class="form-control" autocomplete="new-password" minlength="6" required></div>
+                                <div class="mb-4"><label class="form-label fw-semibold small text-danger mb-1">Konfirmasi Password Baru</label><input type="password" id="profilConfirmPass" class="form-control" autocomplete="new-password" minlength="6" required></div>
                                 <button type="submit" class="btn btn-primary w-100"><i class="fas fa-save me-1"></i> Simpan Password</button>
                                 <small id="profilSsoNote" class="text-muted d-block mt-2 hidden" style="font-size: 0.71rem;"><i class="fas fa-info-circle me-1"></i> Perubahan password ini berlaku untuk seluruh 4 aplikasi Portal SSO SMAN 9.</small>
                             </form>
@@ -1667,7 +1700,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <h6 class="mb-3 fw-bold" style="color: #0277bd; font-size: 0.9rem;"><i class="fas fa-shield-alt text-success me-1"></i> Keamanan Perangkat</h6>
                                 <i class="fas fa-mobile-alt fa-3x mb-3 opacity-50" style="color: #0284c7;"></i>
                                 <p class="small text-muted mb-4">Agar sesi login tetap tersimpan rapi di HP Anda dan tidak perlu login ulang tiap pagi (terutama iPhone/iOS Safari), silakan <b>Instal Aplikasi ini ke Layar Utama</b>.</p>
-                                <button class="btn btn-dark w-100 py-2 mt-auto" onclick="showIphoneGuide()"><i class="fas fa-download me-1"></i> Cara Instal Aplikasi</button>
+                                <button type="button" class="btn btn-dark w-100 py-2 mt-auto" onclick="showIphoneGuide()"><i class="fas fa-download me-1"></i> Cara Instal Aplikasi</button>
                             </div>
                         </div>
                     </div>
@@ -1766,7 +1799,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <div class="row g-2">
                                     <div class="col-6"><label class="small fw-semibold mb-1">Latitude</label><input type="text" id="set_lat" class="form-control form-control-sm"></div>
                                     <div class="col-6"><label class="small fw-semibold mb-1">Longitude</label><input type="text" id="set_lng" class="form-control form-control-sm"></div>
-                                    <div class="col-12"><label class="small fw-semibold mb-1">Radius (Meter)</label><input type="number" id="set_radius" class="form-control form-control-sm"></div>
+                                    <div class="col-12"><label class="small fw-semibold mb-1">Radius (Meter)</label><input type="number" id="set_radius" class="form-control form-control-sm" min="10"></div>
                                 </div>
                                 <small class="text-muted d-block mt-2" style="font-size: 0.7rem;">Pastikan mengisi titik koordinat asli SMAN 9 Surabaya dari Google Maps.</small>
                             </div>
@@ -1782,9 +1815,12 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <h6 class="fw-bold mb-2" style="color: #0277bd; font-size: 0.88rem;"><i class="fab fa-whatsapp me-1 text-success"></i> API WhatsApp (Per Kelas)</h6>
                                 <p class="small text-muted mb-2" style="font-size: 0.74rem;">Tersimpan aman di tabel <code>sipena_secrets</code> (khusus Super Admin &amp; Edge Function/cron). Bisa diisi ganda dipisah koma (API1, API2).</p>
 
-                                <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 10</label><input type="text" id="set_waApiKey10" class="form-control form-control-sm" placeholder="Kosongkan jika sama"></div>
-                                <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 11</label><input type="text" id="set_waApiKey11" class="form-control form-control-sm" placeholder="Kosongkan jika sama"></div>
-                                <div class="mb-3"><label class="small fw-semibold text-muted mb-1">API Key Kelas 12</label><input type="text" id="set_waApiKey12" class="form-control form-control-sm" placeholder="Kosongkan jika sama"></div>
+                                <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 10</label><input type="password" id="set_waApiKey10" class="form-control form-control-sm js-wa-secret-input" placeholder="Kosongkan jika sama"></div>
+                                <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 11</label><input type="password" id="set_waApiKey11" class="form-control form-control-sm js-wa-secret-input" placeholder="Kosongkan jika sama"></div>
+                                <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 12</label><input type="password" id="set_waApiKey12" class="form-control form-control-sm js-wa-secret-input" placeholder="Kosongkan jika sama"></div>
+                                <div class="text-end mb-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-compact" onclick="toggleWaSecretInputs()"><i class="fas fa-eye me-1"></i> Lihat / Sembunyikan Key</button>
+                                </div>
 
                                 <div class="input-group input-group-sm mb-1">
                                     <select id="test_waKeySelect" class="form-select text-muted" style="max-width: 92px;">
@@ -1792,7 +1828,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                         <option value="11">Kls 11</option>
                                         <option value="12">Kls 12</option>
                                     </select>
-                                    <input type="number" id="test_waNumber" class="form-control" placeholder="No WA Tes (08...)">
+                                    <input type="tel" inputmode="numeric" id="test_waNumber" class="form-control" placeholder="No WA Tes (08...)">
                                     <button class="btn btn-success btn-sm" type="button" onclick="testWA()"><i class="fas fa-paper-plane me-1"></i> Tes</button>
                                 </div>
                             </div>
@@ -1824,7 +1860,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <label class="small fw-semibold mb-1" style="color: #0277bd;">Laporan Rekap Harian (ke Wali Kelas)</label>
                                 <textarea id="set_msgRekap" class="form-control form-control-sm mb-4" rows="4" placeholder="Variabel khusus rekap: {list_terlambat}, {list_alpa}, {list_izin}"></textarea>
 
-                                <button class="btn btn-primary w-100 py-2" onclick="simpanPengaturan()"><i class="fas fa-save me-1"></i> Simpan Semua Pengaturan</button>
+                                <button type="button" class="btn btn-primary w-100 py-2" onclick="simpanPengaturan()"><i class="fas fa-save me-1"></i> Simpan Semua Pengaturan</button>
                             </div>
                         </div>
                     </div>
@@ -1855,25 +1891,30 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         <div class="tab-pane fade show active" id="tabDaftar">
                             <div class="filter-panel mb-3">
                                 <div class="row g-2 align-items-end">
-                                    <div class="col-6 col-md-3">
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label mb-1">Cari Nama / NIS / Email:</label>
+                                        <input type="text" id="filterUserSearch" class="form-control form-control-sm" placeholder="Ketik nama, NIS, atau email..." oninput="debounceUserSearch()">
+                                    </div>
+                                    <div class="col-6 col-md-2">
                                         <label class="form-label mb-1">Filter Role:</label>
-                                        <select id="filterUserRole" class="form-select form-select-sm" onchange="applyFilterPengguna()">
+                                        <select id="filterUserRole" class="form-select form-select-sm" onchange="resetUserPageAndFilter()">
                                             <option value="semua">Semua Role</option>
                                             <option value="siswa">Siswa</option>
                                             <option value="walikelas">Wali Kelas</option>
+                                            <option value="gurubk">Guru BK</option>
                                             <option value="staff">Staff</option>
                                             <option value="admin">Admin</option>
                                         </select>
                                     </div>
-                                    <div class="col-6 col-md-3">
+                                    <div class="col-6 col-md-2">
                                         <label class="form-label mb-1">Filter Kelas:</label>
-                                        <select id="filterUserKelas" class="form-select form-select-sm" onchange="applyFilterPengguna()">
+                                        <select id="filterUserKelas" class="form-select form-select-sm" onchange="resetUserPageAndFilter()">
                                             <option value="semua">Semua Kelas</option>
                                         </select>
                                     </div>
-                                    <div class="col-12 col-md-6 text-md-end text-start mt-2 mt-md-0">
-                                        <button id="btnHapusMassal" class="btn btn-danger btn-sm hidden me-1" onclick="hapusMassal()"><i class="fas fa-trash-alt me-1"></i> Hapus Terpilih</button>
-                                        <button class="btn btn-sm btn-outline-primary" onclick="loadDaftarPengguna()"><i class="fas fa-sync me-1"></i> Refresh Data</button>
+                                    <div class="col-12 col-md-4 text-md-end text-start mt-2 mt-md-0">
+                                        <button type="button" id="btnHapusMassal" class="btn btn-danger btn-sm hidden me-1" onclick="hapusMassal()"><i class="fas fa-trash-alt me-1"></i> Hapus Terpilih</button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadDaftarPengguna()"><i class="fas fa-sync me-1"></i> Refresh</button>
                                     </div>
                                 </div>
                             </div>
@@ -1895,6 +1936,14 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                         </tbody>
                                     </table>
                                 </div>
+                                <div class="table-pager">
+                                    <span id="userCountInfo">Menampilkan 0 pengguna</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button type="button" id="userPrevBtn" class="btn btn-outline-secondary btn-sm btn-compact" onclick="changeUserPage(-1)"><i class="fas fa-chevron-left"></i></button>
+                                        <span id="userPageLabel" class="px-1 fw-semibold text-dark" style="font-size: 0.71rem;">1 / 1</span>
+                                        <button type="button" id="userNextBtn" class="btn btn-outline-secondary btn-sm btn-compact" onclick="changeUserPage(1)"><i class="fas fa-chevron-right"></i></button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -1903,17 +1952,17 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                 <h6 class="fw-bold mb-3" style="color: #0277bd; font-size: 0.88rem;"><i class="fas fa-user me-1"></i> Data Pribadi Siswa</h6>
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-6"><label class="fw-semibold small mb-1">Username (NIS)</label><input type="text" id="siswaUsername" class="form-control" required></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1" id="lblSiswaPassword">Password</label><input type="text" id="siswaPassword" class="form-control" placeholder="Wajib di Mode Preview; akun login dibuat di Supabase Auth"></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1" id="lblSiswaPassword">Password</label><input type="text" id="siswaPassword" class="form-control" placeholder="Wajib di Mode Preview; akun SSO dibuat di Portal"></div>
                                     <div class="col-md-6"><label class="fw-semibold small mb-1">Nama Lengkap</label><input type="text" id="siswaNama" class="form-control" required></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1">Kelas</label><input type="text" id="siswaKelas" class="form-control" placeholder="Contoh: 10A" required></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Siswa</label><input type="number" id="siswaWA" class="form-control" placeholder="08..."></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Ortu</label><input type="number" id="ortuWA" class="form-control" placeholder="08..."></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1">Kelas</label><input type="text" id="siswaKelas" class="form-control" placeholder="Contoh: X-1" required></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Siswa</label><input type="tel" inputmode="numeric" id="siswaWA" class="form-control" placeholder="08..."></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Ortu</label><input type="tel" inputmode="numeric" id="ortuWA" class="form-control" placeholder="08..."></div>
                                 </div>
                                 <hr>
                                 <h6 class="text-success fw-bold mb-3" style="font-size: 0.88rem;"><i class="fas fa-chalkboard-teacher me-1"></i> Data Wali Kelas (Disimpan ke <code>core_kelas</code>)</h6>
                                 <div class="row g-3 mb-4">
                                     <div class="col-md-6"><label class="fw-semibold small mb-1">Nama Wali Kelas</label><input type="text" id="siswaNamaWali" class="form-control" placeholder="Opsional, cth: Bpk. Budi"></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Wali Kelas (Target Rekap)</label><input type="number" id="siswaWAWali" class="form-control" placeholder="08..."></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1">No WA Wali Kelas (Target Rekap)</label><input type="tel" inputmode="numeric" id="siswaWAWali" class="form-control" placeholder="08..."></div>
                                 </div>
                                 <button type="submit" class="btn btn-success"><i class="fas fa-save me-1"></i> Buat Data Siswa</button>
                             </form>
@@ -1926,15 +1975,16 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                         <label class="fw-semibold small mb-1">Pilih Tipe Akses Akun</label>
                                         <select id="staffRole" class="form-select" onchange="toggleGuruKelasField()">
                                             <option value="walikelas">Wali Kelas (Rekap Absensi Kelasnya)</option>
+                                            <option value="gurubk">Guru BK (Akses Rekap &amp; Dispensasi)</option>
                                             <option value="staff">Staff (Akses Laporan &amp; Pengaturan)</option>
                                             <option value="admin">Administrator (Akses Penuh)</option>
                                         </select>
                                     </div>
                                     <div class="col-md-6"><label class="fw-semibold small mb-1">Nama Wali Kelas / Staff / Admin</label><input type="text" id="guruNama" class="form-control" required></div>
-                                    <div class="col-md-6"><label class="fw-semibold small mb-1">Nomor WA Pribadi</label><input type="number" id="guruWA" class="form-control" placeholder="08..."></div>
+                                    <div class="col-md-6"><label class="fw-semibold small mb-1">Nomor WA Pribadi</label><input type="tel" inputmode="numeric" id="guruWA" class="form-control" placeholder="08..."></div>
                                     <div class="col-md-12" id="divGuruKelas">
                                         <label class="fw-semibold small mb-1" style="color: #0277bd;"><i class="fas fa-chalkboard me-1"></i> Kelas Binaan (Khusus Wali Kelas)</label>
-                                        <input type="text" id="guruKelas" class="form-control" placeholder="Contoh: 10A (jika lebih dari 1 kelas, pisah koma: 10A, 10B)" required>
+                                        <input type="text" id="guruKelas" class="form-control" placeholder="Contoh: X-1 (jika lebih dari 1 kelas, pisah koma: X-1, X-2)" required>
                                         <small class="text-muted" style="font-size: 0.72rem;">Saat wali kelas login, sistem otomatis hanya menampilkan rekap siswa sesuai kelas binaan ini.</small>
                                     </div>
                                 </div>
@@ -1961,7 +2011,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                                             </thead>
                                             <tbody>
                                                 <tr>
-                                                    <td class="text-muted">NIS</td><td class="text-muted">Opsional</td><td class="text-muted">Nama</td><td class="text-muted">10A</td><td class="text-muted">081..</td><td class="text-muted">085..</td><td class="text-success fw-semibold">Bpk. Budi</td><td class="text-success fw-semibold">0812..</td>
+                                                    <td class="text-muted">NIS</td><td class="text-muted">Opsional</td><td class="text-muted">Nama</td><td class="text-muted">X-1</td><td class="text-muted">081..</td><td class="text-muted">085..</td><td class="text-success fw-semibold">Bpk. Budi</td><td class="text-success fw-semibold">0812..</td>
                                                 </tr>
                                             </tbody>
                                         </table>
@@ -1970,7 +2020,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                                 <div class="row">
                                     <div class="col-md-7">
-                                        <button onclick="downloadTemplateExcel()" class="btn btn-outline-dark btn-sm mb-3"><i class="fas fa-download me-1"></i> Unduh Template Kosong (.xlsx)</button>
+                                        <button type="button" onclick="downloadTemplateExcel()" class="btn btn-outline-dark btn-sm mb-3"><i class="fas fa-download me-1"></i> Unduh Template Kosong (.xlsx)</button>
                                         <div>
                                             <label class="fw-semibold small mb-1">Upload File (.xlsx / .xls)</label>
                                             <div class="input-group mb-2">
@@ -2009,18 +2059,18 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         <div class="mb-2"><label class="form-label small fw-semibold mb-1">Nama</label><input type="text" id="edit_nama" class="form-control" required></div>
                         <div class="mb-2">
                             <label class="form-label small fw-semibold mb-1" id="lblEditKelas">Kelas</label>
-                            <input type="text" id="edit_kelas" class="form-control" placeholder="Contoh: 10A">
-                            <small class="text-muted hidden" id="hintEditKelasWali" style="font-size: 0.72rem;">Kelas binaan wali kelas (jika lebih dari 1 kelas, pisah koma: 10A, 10B).</small>
+                            <input type="text" id="edit_kelas" class="form-control" placeholder="Contoh: X-1">
+                            <small class="text-muted hidden" id="hintEditKelasWali" style="font-size: 0.72rem;">Kelas binaan wali kelas (jika lebih dari 1 kelas, pisah koma: X-1, X-2).</small>
                         </div>
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="form-label small fw-semibold mb-1">WA Pribadi</label><input type="number" id="edit_wa_siswa" class="form-control"></div>
-                            <div class="col-6"><label class="form-label small fw-semibold mb-1">WA Ortu</label><input type="number" id="edit_wa_ortu" class="form-control"></div>
+                            <div class="col-6"><label class="form-label small fw-semibold mb-1">WA Pribadi</label><input type="tel" inputmode="numeric" id="edit_wa_siswa" class="form-control"></div>
+                            <div class="col-6"><label class="form-label small fw-semibold mb-1">WA Ortu</label><input type="tel" inputmode="numeric" id="edit_wa_ortu" class="form-control"></div>
                         </div>
 
                         <div class="row g-2 mb-2 p-2 soft-panel" id="divWaliKelasEdit">
                             <div class="col-12"><small class="fw-bold text-success"><i class="fas fa-chalkboard-teacher me-1"></i> Kontak Wali Kelas (disimpan di <code>core_kelas</code>)</small></div>
                             <div class="col-6"><label class="form-label small fw-semibold text-muted mb-1">Nama Wali</label><input type="text" id="edit_nama_walikelas" class="form-control form-control-sm"></div>
-                            <div class="col-6"><label class="form-label small fw-semibold text-muted mb-1">WA Wali</label><input type="number" id="edit_wa_walikelas" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label small fw-semibold text-muted mb-1">WA Wali</label><input type="tel" inputmode="numeric" id="edit_wa_walikelas" class="form-control form-control-sm"></div>
                         </div>
 
                         <div class="mb-1" id="divEditPasswordWrap"><label class="form-label small fw-semibold text-danger mb-1">Ganti Password</label><input type="text" id="edit_password" class="form-control" placeholder="Kosongkan jika tidak ingin mengubah password"></div>
@@ -2103,7 +2153,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             URL: "https://fknhtkvucpywesvjmcsp.supabase.co",
             ANON_KEY: "sb_publishable_PlpoCtMRK1b0cZow7aqWgQ_okHNGUvB",
             // Path relatif same-origin ke Portal SSO (tampilan sebelum login)
-            PORTAL_URL: "https://kesiswaansman9sby-blip.github.io/portal/",
+            PORTAL_URL: "../portal/",
             // Domain email internal untuk login NIS siswa (identik dengan Portal SSO)
             STUDENT_EMAIL_DOMAIN: "siswa.sman9sby.local",
             // TRUE: saat belum login maupun setelah Logout -> langsung ke tampilan Portal SSO
@@ -2116,7 +2166,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             WA_EDGE_FUNCTION_URL: "https://fknhtkvucpywesvjmcsp.supabase.co/functions/v1/send-wa"
         };
 
-        // Adapter penyimpanan aman agar tidak error SecurityError pada iframe sandbox
+        // Adapter penyimpanan aman agar tidak memicu SecurityError pada iframe sandbox
         const memoryStorage = {};
         function safeGetLocal(key) {
             try { return window.localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
@@ -2184,6 +2234,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
         }
 
+        // Memuat konfigurasi Supabase efektif (override Portal SSO didukung sebagai fallback)
         function resolveEffectiveSupabaseConfig() {
             const cleanUrl = String(SUPABASE_CONFIG.URL || '').trim();
             const cleanKey = String(SUPABASE_CONFIG.ANON_KEY || '').trim();
@@ -2200,7 +2251,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     studentEmailDomain: SUPABASE_CONFIG.STUDENT_EMAIL_DOMAIN || 'siswa.sman9sby.local'
                 };
             }
-            // Fallback otomatis: warisi URL & Anon Key dari Portal SSO same-origin
             try {
                 const rawPortal = safeGetLocal(PORTAL_CONFIG_STORE_KEY);
                 if (rawPortal) {
@@ -2272,7 +2322,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         }
 
         // =====================================================================
-        // VARIABEL GLOBAL APLIKASI & GUARD STATUS
+        // VARIABEL GLOBAL APLIKASI, PAGINASI & GUARD STATUS
         // =====================================================================
         const MAX_GPS_ACCURACY = 35;
         let currentSession = null;
@@ -2290,22 +2340,31 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         // Penyimpanan rahasia WA hanya di RAM khusus Super Admin (tidak di sessionStorage)
         let runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
         let secretsLoadedSuccessfully = false;
+        let waSecretVisible = false;
+
+        // State paginasi Rekap & Kelola Pengguna (tetap cepat untuk >1.000 siswa)
+        let rekapPage = 1;
+        let rekapPageSize = 100;
+        let userPage = 1;
+        const userPageSize = 100;
+        let filteredUsersCache = [];
+        let userSearchTimer = null;
 
         // Data simulasi sementara untuk Mode Preview sebelum Supabase dihubungkan
         let mockDB_Absensi = [
-            { id: 1, timestamp: '2026-12-23 06:48:12', username: 'siswa1', nama: 'Andi Susanto', kelas: '10A', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
-            { id: 2, timestamp: '2026-12-24 07:08:40', username: 'siswa1', nama: 'Andi Susanto', kelas: '10A', status: 'Terlambat', lokasi: '-7.2650, 112.7490 (Jarak: 31m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Skip' },
-            { id: 3, timestamp: '2026-12-26 06:51:05', username: 'siswa2', nama: 'Dina Putri', kelas: '11A', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '08122334455', wa_ortu: '08199887766', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
-            { id: 4, timestamp: '2026-12-26 06:45:22', username: 'siswa3', nama: 'Raka Pratama', kelas: '12A', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '08133445566', wa_ortu: '08188776655', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' }
+            { id: 1, timestamp: '2026-12-23 06:48:12', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
+            { id: 2, timestamp: '2026-12-24 07:08:40', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Terlambat', lokasi: '-7.2650, 112.7490 (Jarak: 31m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Skip' },
+            { id: 3, timestamp: '2026-12-26 06:51:05', username: '25002', nama: 'Dina Putri', kelas: 'XI-1', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '08122334455', wa_ortu: '08199887766', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
+            { id: 4, timestamp: '2026-12-26 06:45:22', username: '25003', nama: 'Raka Pratama', kelas: 'XII-1', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '08133445566', wa_ortu: '08188776655', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' }
         ];
 
         let mockDB_Users = [
-            { username: 'admin',   password: 'Demo2026!', role: 'admin',     isSuperAdmin: true,  nama: 'Administrator',    kelas: '-',   session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',             wa_siswa: '-',            wa_ortu: '-' },
-            { username: 'staff1',  password: 'Demo2026!', role: 'staff',     isSuperAdmin: false, nama: 'Staff Tata Usaha', kelas: '-',   session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',             wa_siswa: '08123456789',  wa_ortu: '-' },
-            { username: 'wali10a', password: 'Demo2026!', role: 'walikelas', isSuperAdmin: false, nama: 'Bpk. Budi',        kelas: '10A', session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',             wa_siswa: '081122334455', wa_ortu: '-' },
-            { username: 'siswa1',  password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Andi Susanto',     kelas: '10A', session_token: '-', nama_walikelas: 'Bpk. Budi', wa_walikelas: '081122334455',  wa_siswa: '08123456789',  wa_ortu: '08198765432' },
-            { username: 'siswa2',  password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Dina Putri',       kelas: '11A', session_token: '-', nama_walikelas: 'Ibu Sari',  wa_walikelas: '081556677889',  wa_siswa: '08122334455',  wa_ortu: '08199887766' },
-            { username: 'siswa3',  password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Raka Pratama',     kelas: '12A', session_token: '-', nama_walikelas: 'Bpk. Hadi', wa_walikelas: '081667788990',  wa_siswa: '08133445566',  wa_ortu: '08188776655' }
+            { username: 'admin',   password: 'Demo2026!', role: 'admin',     isSuperAdmin: true,  nama: 'Administrator',    kelas: '-',     session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',            wa_siswa: '-',            wa_ortu: '-' },
+            { username: 'staff1',  password: 'Demo2026!', role: 'staff',     isSuperAdmin: false, nama: 'Staff Tata Usaha', kelas: '-',     session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',            wa_siswa: '08123456789',  wa_ortu: '-' },
+            { username: 'walix1',  password: 'Demo2026!', role: 'walikelas', isSuperAdmin: false, nama: 'Bpk. Budi',        kelas: 'X-1',   session_token: '-', nama_walikelas: '-',         wa_walikelas: '-',            wa_siswa: '081122334455', wa_ortu: '-' },
+            { username: '25001',   password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Andi Susanto',     kelas: 'X-1',   session_token: '-', nama_walikelas: 'Bpk. Budi', wa_walikelas: '081122334455', wa_siswa: '08123456789',  wa_ortu: '08198765432' },
+            { username: '25002',   password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Dina Putri',       kelas: 'XI-1',  session_token: '-', nama_walikelas: 'Ibu Sari',  wa_walikelas: '081556677889', wa_siswa: '08122334455',  wa_ortu: '08199887766' },
+            { username: '25003',   password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Raka Pratama',     kelas: 'XII-1', session_token: '-', nama_walikelas: 'Bpk. Hadi', wa_walikelas: '081667788990', wa_siswa: '08133445566',  wa_ortu: '08188776655' }
         ];
 
         // Default pengaturan (WA Hadir Tepat Waktu dimatikan: hanya Terlambat, Izin & Alpa)
@@ -2427,17 +2486,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 .join(',');
         }
 
-        function parseTimestampToDate(tsStr) {
-            if (!tsStr) return null;
-            const clean = String(tsStr).trim().replace(' ', 'T');
-            if (/[zZ]|[+-]\d{2}:\d{2}$/.test(clean)) {
-                const d = new Date(clean);
-                return Number.isNaN(d.getTime()) ? null : d;
-            }
-            const d = new Date(`${clean}+07:00`);
-            return Number.isNaN(d.getTime()) ? null : d;
-        }
-
         function normalizeWaNumber(nomor) {
             if (!nomor || nomor === '-' || String(nomor) === 'undefined') return '';
             let finalNomor = String(nomor).replace(/\D/g, '');
@@ -2449,7 +2497,23 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             } else if (!finalNomor.startsWith('62') && finalNomor.length >= 9) {
                 finalNomor = '62' + finalNomor;
             }
-            return finalNomor.startsWith('628') ? finalNomor : '';
+            return /^628\d{7,13}$/.test(finalNomor) ? finalNomor : '';
+        }
+
+        function formatNotifWaPlain(notifStr) {
+            const raw = String(notifStr || '-');
+            if (!raw.includes('|')) return raw;
+            try {
+                const parts = raw.split('|');
+                const label = (idx, name) => {
+                    const seg = parts[idx] && parts[idx].includes(':') ? parts[idx].split(':')[1] : 'Skip';
+                    const norm = seg === 'Berhasil' ? 'OK' : (seg === 'Proses' ? 'Kirim' : seg);
+                    return `${name}:${norm}`;
+                };
+                return `${label(0, 'Siswa')} | ${label(1, 'Ortu')} | ${label(2, 'Wali')}`;
+            } catch (e) {
+                return raw;
+            }
         }
 
         function getJakartaDateParts(dateObj = new Date()) {
@@ -2593,13 +2657,14 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             if (!hint || !isLiveSupabase()) return;
             const raw = document.getElementById('loginUsername').value.trim();
             if (raw && !raw.includes('@')) {
-                hint.textContent = 'Login sebagai NIS Siswa → ' + resolveLoginEmail(raw);
+                hint.textContent = 'Login sebagai NIS Siswa \u2192 ' + resolveLoginEmail(raw);
                 hint.classList.remove('hidden');
             } else {
                 hint.classList.add('hidden');
             }
         }
 
+        // Paginasi otomatis PostgREST agar aman untuk > 1.000 baris (rekap 1 semester)
         async function fetchAllRows(tableName, queryModifier, columns = '*') {
             const pageSize = 1000;
             let from = 0;
@@ -2660,8 +2725,9 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         // =====================================================================
         // FITUR ANTI TITIP ABSEN: 1 AKUN 1 HP (KUNCI PERANGKAT 30 MENIT)
         // - Tidak ikut terhapus saat Logout (mencegah siswa lain login di HP sama).
-        // - Mengecek kunci lokal (localStorage) + kunci server (sipena_device_cooldowns).
-        // - Berlaku saat masuk dari Portal SSO, login manual, maupun submit absen/izin.
+        // - Mengecek kunci lokal (localStorage) + kunci server (RPC SECURITY DEFINER).
+        // - Placeholder '__other__' diabaikan lokal agar pemilik sah perangkat tetap
+        //   bisa diverifikasi ulang ke server dan masuk di HP-nya sendiri.
         // =====================================================================
         function getLocalDeviceId() {
             let localId = safeGetLocal(LOCAL_DEVICE_ID_KEY);
@@ -2706,7 +2772,13 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             const cleanNis = String(nis || '').trim();
             if (!cleanNis) return { ok: true };
             const rec = readLocalDeviceCooldown();
-            if (rec && rec.username && rec.username !== cleanNis && Number(rec.expires_at) > Date.now()) {
+            if (
+                rec &&
+                rec.username &&
+                rec.username !== '__other__' &&
+                rec.username !== cleanNis &&
+                Number(rec.expires_at) > Date.now()
+            ) {
                 const mins = formatRemainingMinutes(rec.expires_at);
                 return {
                     ok: false,
@@ -2718,13 +2790,13 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             return { ok: true, rec };
         }
 
-        // Pemeriksaan menyeluruh 1 Akun 1 HP (lokal + server sipena_device_cooldowns)
+        // Pemeriksaan menyeluruh 1 Akun 1 HP (lokal + RPC server sipena_check_and_lock_device)
         async function verifyAndLockStudentDevice(nis, deviceId, { refreshExpiry = false } = {}) {
             const cleanNis = String(nis || '').trim();
             const cleanDev = String(deviceId || getLocalDeviceId()).trim();
             if (!cleanNis) return { ok: true };
 
-            // 1. Cek kunci lokal browser terlebih dahulu (tetap aktif walau sudah Logout)
+            // 1. Cek kunci lokal terlebih dahulu (tetap aktif walau sudah Logout)
             const localCheck = checkLocalDeviceCooldownOnly(cleanNis);
             if (!localCheck.ok) {
                 return localCheck;
@@ -2738,9 +2810,36 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
             if (isLiveSupabase()) {
                 try {
-                    const nowIso = new Date().toISOString();
+                    const cooldownMins = Number(SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES) > 0
+                        ? Number(SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES)
+                        : 30;
 
-                    // 2. Cek apakah HP ini terkunci ke akun siswa LAIN di server
+                    // 2. Prioritaskan RPC SECURITY DEFINER (aman & tidak bocorkan NIS siswa lain)
+                    const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('sipena_check_and_lock_device', {
+                        p_device_id: cleanDev,
+                        p_cooldown_minutes: cooldownMins,
+                        p_refresh: Boolean(refreshExpiry)
+                    });
+
+                    if (!rpcErr && rpcRes && typeof rpcRes.ok === 'boolean') {
+                        if (!rpcRes.ok) {
+                            if (rpcRes.code === 'device_locked_server' && rpcRes.expires_at) {
+                                saveLocalDeviceCooldown('__other__', cleanDev, new Date(rpcRes.expires_at).getTime());
+                            }
+                            return {
+                                ok: false,
+                                code: rpcRes.code || 'device_locked_server',
+                                remainingMinutes: rpcRes.remaining_minutes,
+                                message: rpcRes.message || 'Perangkat HP ini masih terikat ke akun siswa lain.'
+                            };
+                        }
+                        const expMs = rpcRes.expires_at ? new Date(rpcRes.expires_at).getTime() : targetExpiresMs;
+                        saveLocalDeviceCooldown(cleanNis, cleanDev, Number.isNaN(expMs) ? targetExpiresMs : expMs);
+                        return { ok: true, expiresAt: expMs };
+                    }
+
+                    // 3. Fallback query tabel bila RPC belum terpasang di SQL Editor
+                    const nowIso = new Date().toISOString();
                     const { data: devRow, error: devErr } = await supabaseClient
                         .from('sipena_device_cooldowns')
                         .select('device_id, username, expires_at')
@@ -2750,7 +2849,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     if (!devErr && devRow && devRow.username && String(devRow.username).trim() !== cleanNis) {
                         const expMs = new Date(devRow.expires_at).getTime();
                         if (!Number.isNaN(expMs) && expMs > Date.now()) {
-                            // Sinkronkan juga ke lokal agar tidak bisa diakali
                             saveLocalDeviceCooldown(devRow.username, cleanDev, expMs);
                             const mins = formatRemainingMinutes(expMs);
                             return {
@@ -2762,7 +2860,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         }
                     }
 
-                    // 3. Cek apakah AKUN siswa ini sedang terkunci di HP LAIN di server (1 Akun 1 HP)
                     const { data: userRows, error: userErr } = await supabaseClient
                         .from('sipena_device_cooldowns')
                         .select('device_id, username, expires_at')
@@ -2785,7 +2882,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                             };
                         }
 
-                        // Bila tidak sedang refresh dan sudah ada kunci aktif di HP yang sama, pertahankan sisa waktunya
                         const sameActive = userRows.find(r => String(r.device_id || '').trim() === cleanDev);
                         if (!refreshExpiry && sameActive) {
                             const serverExpMs = new Date(sameActive.expires_at).getTime();
@@ -2795,7 +2891,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         }
                     }
 
-                    // 4. Simpan / perbarui kunci perangkat di lokal & server
                     saveLocalDeviceCooldown(cleanNis, cleanDev, targetExpiresMs);
                     const needServerUpsert = refreshExpiry || !localRec || localRec.username !== cleanNis || Number(localRec.expires_at) <= Date.now();
                     if (needServerUpsert) {
@@ -2807,7 +2902,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                             );
                     }
                 } catch (e) {
-                    // Fail-safe: bila koneksi/RLS server bermasalah, kunci lokal tetap dipertahankan
                     console.warn('Sinkron cek perangkat server dilewati:', e);
                     saveLocalDeviceCooldown(cleanNis, cleanDev, targetExpiresMs);
                 }
@@ -2835,7 +2929,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             const isLockedHere = rec && rec.username === currentUser.username && Number(rec.expires_at) > Date.now();
             const mins = isLockedHere ? formatRemainingMinutes(rec.expires_at) : SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES;
             const infoMsg = isLockedHere
-                ? `Anti Titip Absen Aktif: HP ini terikat ke akun Anda selama ±${mins} menit lagi (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).`
+                ? `Anti Titip Absen Aktif: HP ini terikat ke akun Anda selama \u00b1${mins} menit lagi (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).`
                 : `Anti Titip Absen Aktif: 1 akun 1 HP dalam kurun waktu ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit.`;
 
             if (banner) banner.classList.remove('hidden');
@@ -2871,6 +2965,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             selectedAbsensiIds.clear();
             runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
             secretsLoadedSuccessfully = false;
+            waSecretVisible = false;
             closeMobileSidebar();
 
             if (isLiveSupabase()) {
@@ -2879,7 +2974,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 } catch (e) {
                     console.warn('signOut warning:', e);
                 } finally {
-                    // Pastikan token SSO benar-benar bersih tanpa menyentuh kunci perangkat!
                     safeRemoveLocal(SMAN9_SSO_STORAGE_KEY);
                 }
             }
@@ -2925,7 +3019,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 primaryRole = 'admin';
             } else if (roleNames.includes('staff')) {
                 primaryRole = 'staff';
-            } else if (roleNames.includes('gurubk')) {
+            } else if (roleNames.includes('gurubk') || roleNames.includes('guru_bk')) {
                 primaryRole = 'gurubk';
             } else if (roleNames.includes('walikelas') || roleNames.includes('wali_kelas')) {
                 primaryRole = 'walikelas';
@@ -3094,11 +3188,11 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             let finalMsg = baseText;
             if (currentUser) {
                 if (currentUser.role === 'walikelas') {
-                    finalMsg = `${baseText}  •  Wali Kelas ${currentUser.kelas || '-'} (Rekap Kehadiran Siswa)`;
+                    finalMsg = `${baseText}  \u2022  Wali Kelas ${currentUser.kelas || '-'} (Rekap Kehadiran Siswa)`;
                 } else if (currentUser.role === 'siswa') {
                     const offInfo = getAppOffInfo(currentUser.kelas);
                     if (offInfo.isOff) {
-                        finalMsg = `${offInfo.reason}  •  ${baseText}`;
+                        finalMsg = `${offInfo.reason}  \u2022  ${baseText}`;
                     }
                 }
             }
@@ -3115,7 +3209,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         }
 
         // Pengiriman pesan WA aman melalui Edge Function send-wa (API Key tetap di server sipena_secrets)
-        async function sendWhatsAppText(nomor, pesan, apiKeysString, kelasStr = '', { keepalive = false } = {}) {
+        async function sendWhatsAppText(nomor, pesan, apiKeysString, kelasStr = '', { keepalive = false, absensiId = null, notifTarget = '' } = {}) {
             const finalNomor = normalizeWaNumber(nomor);
             if (!finalNomor) return 'Skip';
 
@@ -3124,19 +3218,32 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 try {
                     const jwt = currentSession?.access_token || EFFECTIVE_CONFIG.anonKey;
                     const jenjang = getJenjangFromKelas(kelasStr);
-                    const response = await fetch(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL, {
+                    const payload = {
+                        jenjang,
+                        receiver: finalNomor,
+                        message: pesan
+                    };
+                    if (absensiId !== null && absensiId !== undefined && absensiId !== '') {
+                        payload.absensi_id = absensiId;
+                    }
+                    if (notifTarget) {
+                        payload.notif_target = notifTarget;
+                    }
+
+                    const fetchOpts = {
                         method: 'POST',
                         keepalive: Boolean(keepalive),
                         headers: {
                             'Content-Type': 'application/json',
                             'Authorization': `Bearer ${jwt}`
                         },
-                        body: JSON.stringify({
-                            jenjang,
-                            receiver: finalNomor,
-                            message: pesan
-                        })
-                    });
+                        body: JSON.stringify(payload)
+                    };
+                    if (!keepalive && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+                        fetchOpts.signal = AbortSignal.timeout(15000);
+                    }
+
+                    const response = await fetch(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL, fetchOpts);
                     const resText = await response.text();
                     return (response.ok && !resText.includes('"status":false') && !resText.includes('"status": false')) ? 'Berhasil' : 'Gagal';
                 } catch (e) {
@@ -3179,14 +3286,24 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                 await Promise.all(
                     waJobs.map(async (job) => {
-                        const st = await sendWhatsAppText(job.nomor, job.message, job.apiKey, job.kelas, { keepalive: true });
+                        const st = await sendWhatsAppText(
+                            job.nomor,
+                            job.message,
+                            job.apiKey,
+                            job.kelas,
+                            {
+                                keepalive: true,
+                                absensiId: rowId || null,
+                                notifTarget: String(job.slot || '').toLowerCase()
+                            }
+                        );
                         results[job.slot] = st;
                         if (st !== 'Skip') anySent = true;
                     })
                 );
 
-                // Perbarui status notif_wa bila diizinkan RLS (aman bila siswa tidak memiliki izin UPDATE)
-                if (rowId && anySent && isLiveSupabase()) {
+                // Perbarui status notif_wa hanya untuk admin (non-error bila ditolak RLS siswa)
+                if (rowId && anySent && isLiveSupabase() && currentUser?.role === 'admin') {
                     const finalNotif = `Siswa:${results.Siswa}|Ortu:${results.Ortu}|Wali:${results.Wali}`;
                     try {
                         await supabaseClient
@@ -3194,7 +3311,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                             .update({ notif_wa: finalNotif })
                             .eq('id', rowId);
                     } catch (e) {
-                        // Biarkan saja; presensi siswa tetap sudah tersimpan aman
+                        // Presensi siswa tetap sudah tersimpan aman
                     }
                 }
             });
@@ -3212,7 +3329,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             const firstKey = String(apiKey).split(',').map(k => k.trim()).filter(Boolean)[0] || '';
             const useEdge = Boolean(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL && SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL.startsWith('https://'));
             const url = useEdge ? SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL : 'https://api.moonwa.id/api/send-message';
-            const testMsg = '✅ *PESAN UJI COBA*\nSistem Absensi SIPENA9 (Portal SSO) berhasil terhubung.';
+            const testMsg = '\u2705 *PESAN UJI COBA*\nSistem Absensi SIPENA9 (Portal SSO) berhasil terhubung.';
             const body = useEdge
                 ? { jenjang, api_key: firstKey, receiver: finalNomor, message: testMsg }
                 : { api_key: firstKey, receiver: finalNomor, data: { message: testMsg } };
@@ -3222,11 +3339,15 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 if (useEdge) {
                     headers['Authorization'] = `Bearer ${currentSession?.access_token || EFFECTIVE_CONFIG.anonKey}`;
                 }
-                const response = await fetch(url, {
+                const fetchOpts = {
                     method: 'POST',
                     headers,
                     body: JSON.stringify(body)
-                });
+                };
+                if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+                    fetchOpts.signal = AbortSignal.timeout(15000);
+                }
+                const response = await fetch(url, fetchOpts);
                 const resText = await response.text();
                 if (response.ok) {
                     if (resText.includes('"status":false') || resText.includes('"status": false')) {
@@ -3301,6 +3422,13 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             const wa10 = document.getElementById('set_waApiKey10'); if (wa10) wa10.value = runtimeSecrets.WA_API_KEY_10 || '';
             const wa11 = document.getElementById('set_waApiKey11'); if (wa11) wa11.value = runtimeSecrets.WA_API_KEY_11 || '';
             const wa12 = document.getElementById('set_waApiKey12'); if (wa12) wa12.value = runtimeSecrets.WA_API_KEY_12 || '';
+        }
+
+        function toggleWaSecretInputs() {
+            waSecretVisible = !waSecretVisible;
+            document.querySelectorAll('.js-wa-secret-input').forEach(el => {
+                el.type = waSecretVisible ? 'text' : 'password';
+            });
         }
 
         async function apiSimpanSemuaPengaturan(configData) {
@@ -3382,7 +3510,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         let role = '';
                         if (isSuper || rolesLower.includes('admin')) role = 'admin';
                         else if (rolesLower.includes('staff')) role = 'staff';
-                        else if (rolesLower.includes('gurubk')) role = 'gurubk';
+                        else if (rolesLower.includes('gurubk') || rolesLower.includes('guru_bk')) role = 'gurubk';
                         else if (rolesLower.includes('walikelas') || rolesLower.includes('wali_kelas')) role = 'walikelas';
                         else return;
 
@@ -3437,7 +3565,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         .eq('is_active', true);
                     const staffIds = new Set(
                         (roleData || [])
-                            .filter(r => ['admin', 'staff', 'gurubk', 'walikelas', 'wali_kelas'].includes(String(r.role).toLowerCase()))
+                            .filter(r => ['admin', 'staff', 'gurubk', 'guru_bk', 'walikelas', 'wali_kelas'].includes(String(r.role).toLowerCase()))
                             .map(r => r.user_id)
                     );
                     guruCount = staffIds.size;
@@ -3502,15 +3630,15 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     else if (item.id) staffIds.push(item.id);
                 });
 
-                if (siswaNis.length > 0) {
-                    const { error } = await supabaseClient.from('core_siswa').delete().in('nis', siswaNis);
+                for (let i = 0; i < siswaNis.length; i += 150) {
+                    const { error } = await supabaseClient.from('core_siswa').delete().in('nis', siswaNis.slice(i, i + 150));
                     if (error) throw error;
                 }
-                if (staffIds.length > 0) {
+                for (let i = 0; i < staffIds.length; i += 150) {
                     const { error } = await supabaseClient
                         .from('core_user_roles')
                         .delete()
-                        .in('user_id', staffIds)
+                        .in('user_id', staffIds.slice(i, i + 150))
                         .eq('app_code', 'sipena9');
                     if (error) throw error;
                 }
@@ -3528,21 +3656,23 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             const wWali = String(waWali || '').trim();
             if ((!nWali || nWali === '-') && (!wWali || wWali === '-')) return;
 
-            const { data: existingKelas } = await supabaseClient
+            const { data: existingKelas, error: selErr } = await supabaseClient
                 .from('core_kelas')
                 .select('kode_kelas, nama_walikelas, wa_walikelas')
                 .ilike('kode_kelas', cleanKelas)
                 .maybeSingle();
+            if (selErr) throw selErr;
 
             if (existingKelas) {
                 const patch = {};
                 if (nWali && nWali !== '-') patch.nama_walikelas = nWali;
                 if (wWali && wWali !== '-') patch.wa_walikelas = wWali;
                 if (Object.keys(patch).length > 0) {
-                    await supabaseClient.from('core_kelas').update(patch).eq('kode_kelas', existingKelas.kode_kelas);
+                    const { error: uErr } = await supabaseClient.from('core_kelas').update(patch).eq('kode_kelas', existingKelas.kode_kelas);
+                    if (uErr) throw uErr;
                 }
             } else {
-                await supabaseClient.from('core_kelas').insert([{
+                const { error: iErr } = await supabaseClient.from('core_kelas').insert([{
                     kode_kelas: cleanKelas,
                     tingkat: getRomanJenjang(getJenjangFromKelas(cleanKelas)),
                     nama_kelas: cleanKelas,
@@ -3550,6 +3680,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     wa_walikelas: (wWali && wWali !== '-') ? wWali : '',
                     aktif: true
                 }]);
+                if (iErr) throw iErr;
             }
         }
 
@@ -3593,12 +3724,13 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                 if (target.role === 'walikelas') {
                     const kelasList = parseKelasList(payload.kelas);
-                    await supabaseClient
+                    const { error: delRoleErr } = await supabaseClient
                         .from('core_user_roles')
                         .delete()
                         .eq('user_id', target.id)
                         .eq('app_code', 'sipena9')
                         .in('role', ['walikelas', 'wali_kelas']);
+                    if (delRoleErr) throw delRoleErr;
 
                     for (const k of kelasList) {
                         const { error: rErr } = await supabaseClient.rpc('core_admin_upsert_role_by_email', {
@@ -3632,7 +3764,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     .eq('username', String(username));
                 if (error) throw error;
 
-                // Jika kebetulan direset dari perangkat yang sama, lepas juga kunci lokal untuk username tersebut
+                // Jika direset dari perangkat yang sama, lepas juga kunci lokal untuk username tersebut
                 const localRec = readLocalDeviceCooldown();
                 if (localRec && localRec.username === String(username)) {
                     safeRemoveLocal(LOCAL_COOLDOWN_KEY);
@@ -3713,7 +3845,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                 return {
                     success: true,
-                    message: `Data siswa ${nis} ditambahkan ke core_siswa. Buat akun loginnya di Supabase Auth (${nis}@${EFFECTIVE_CONFIG.studentEmailDomain}) lalu petakan role di Portal SSO.`
+                    message: `Data siswa ${nis} ditambahkan ke core_siswa. Gunakan tombol "Buat Akun Massal (Auth)" di Portal SSO untuk membuat akun login (${nis}@${EFFECTIVE_CONFIG.studentEmailDomain}).`
                 };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
@@ -3920,6 +4052,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 let stSiswa = 'Skip';
                 let stOrtu = 'Skip';
                 if (isHadir) {
+                    // Default Nonaktif: WA Hadir Tepat Waktu hanya terkirim jika Admin menyalakannya
                     if (config.TOGGLE_NOTIF_HADIR === 'Aktif' && config.MSG_HADIR && config.MSG_HADIR.trim() !== '' && normalizeWaNumber(waSiswa)) {
                         const msg = config.MSG_HADIR
                             .replace(/{nama}/g, dataAbsen.nama)
@@ -3966,7 +4099,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     throw error;
                 }
 
-                // Kirim WA secara non-blocking agar HP siswa langsung selesai tanpa menunggu MoonWA
+                // Kirim WA non-blocking agar HP siswa langsung selesai tanpa menunggu MoonWA
                 if (waJobs.length > 0) {
                     dispatchWaJobsInBackground(inserted?.id, waJobs);
                 }
@@ -4144,7 +4277,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     const tglMulai = `${String(sd).padStart(2, '0')}/${String(sm).padStart(2, '0')}/${sy}`;
                     const tglSelesai = `${String(ed).padStart(2, '0')}/${String(em).padStart(2, '0')}/${ey}`;
                     const msg = `*(INFO DISPENSASI)*\nYth. Orang Tua dari *${targetUser.nama}*,\n\nKami menginformasikan bahwa ananda telah diberikan status *${payload.status}* dari tanggal ${tglMulai} s.d ${tglSelesai}.\n\nAlasan: ${payload.alasan}\n\nTerima kasih.`;
-                    // Kirim WA rekap dispensasi secara non-blocking
                     Promise.resolve().then(() =>
                         sendWhatsAppText(waOrtu, msg, getApiKeyByKelas(targetUser.kelas, config), targetUser.kelas, { keepalive: true })
                     );
@@ -4166,7 +4298,8 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                 const range = getWaktuRangeFilter(filterWaktuVal);
                 const applyDateRange = (q) => {
-                    let next = q.order('timestamp', { ascending: false });
+                    // Urutan deterministik (timestamp DESC, id DESC) agar paginasi .range() tidak pernah melewatkan baris
+                    let next = q.order('timestamp', { ascending: false }).order('id', { ascending: false });
                     if (range.start) next = next.gte('timestamp', range.start);
                     if (range.end) next = next.lte('timestamp', range.end);
                     return next;
@@ -4188,6 +4321,12 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     const kelasList = parseKelasList(activeKelas);
                     if (kelasList.length === 0) {
                         return { success: true, data: [], updatedKelas: activeKelas };
+                    }
+                    if (kelasList.length === 1) {
+                        const rows = await fetchAllRows('sipena_absensi', q =>
+                            applyDateRange(q.ilike('kelas', kelasList[0]))
+                        );
+                        return { success: true, data: rows.filter(r => isClassMatched(r.kelas, kelasList)), updatedKelas: activeKelas };
                     }
                     try {
                         const orExpr = buildKelasOrFilter(kelasList);
@@ -4574,7 +4713,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 let res;
                 if (!isLiveSupabase()) {
                     await new Promise(r => setTimeout(r, 400));
-                    res = { success: true, data: [{ nama: 'Andi Susanto', kelas: '10A', nomor: '08123456789', apiKey: 'demo' }] };
+                    res = { success: true, data: [{ nama: 'Andi Susanto', kelas: 'X-1', nomor: '08123456789', apiKey: 'demo' }] };
                 } else {
                     if (currentUser?.isSuperAdmin) await ensureSecretsLoaded();
                     res = await apiGetDaftarBroadcast(jenjang, target);
@@ -4634,17 +4773,17 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         : await sendWhatsAppText(t.nomor, msg, t.apiKey, t.kelas);
                     if (status === 'Berhasil') {
                         sukses++;
-                        logArea.innerHTML += `<div class="text-success mt-1">✓ [Berhasil] ${escapeHtml(t.nama)} - ${escapeHtml(t.nomor)}</div>`;
+                        logArea.innerHTML += `<div class="text-success mt-1">\u2713 [Berhasil] ${escapeHtml(t.nama)} - ${escapeHtml(t.nomor)}</div>`;
                     } else if (status === 'Skip') {
                         gagal++;
                         logArea.innerHTML += `<div class="text-warning mt-1">- [Skip] ${escapeHtml(t.nama)} - API Key / Edge Function belum aktif</div>`;
                     } else {
                         gagal++;
-                        logArea.innerHTML += `<div class="text-danger mt-1">✗ [Gagal] ${escapeHtml(t.nama)} - ${escapeHtml(t.nomor)}</div>`;
+                        logArea.innerHTML += `<div class="text-danger mt-1">\u2717 [Gagal] ${escapeHtml(t.nama)} - ${escapeHtml(t.nomor)}</div>`;
                     }
                 } catch (e) {
                     gagal++;
-                    logArea.innerHTML += `<div class="text-danger mt-1">✗ [Error] ${escapeHtml(t.nama)} - Terjadi kesalahan sistem</div>`;
+                    logArea.innerHTML += `<div class="text-danger mt-1">\u2717 [Error] ${escapeHtml(t.nama)} - Terjadi kesalahan sistem</div>`;
                 }
 
                 logArea.scrollTop = logArea.scrollHeight;
@@ -4837,7 +4976,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             if (infoEl) {
                 if (selectedRows.length === 1) {
                     const r = selectedRows[0];
-                    infoEl.innerHTML = `<i class="fas fa-info-circle me-1"></i> Edit 1 data: <strong>${escapeHtml(r.nama)} (${escapeHtml(r.kelas)})</strong> — ${escapeHtml(r.timestamp)}`;
+                    infoEl.innerHTML = `<i class="fas fa-info-circle me-1"></i> Edit 1 data: <strong>${escapeHtml(r.nama)} (${escapeHtml(r.kelas)})</strong> \u2014 ${escapeHtml(r.timestamp)}`;
                 } else {
                     infoEl.innerHTML = `<i class="fas fa-info-circle me-1"></i> Perubahan akan diterapkan ke <strong>${selectedRows.length} data</strong> yang dicentang.`;
                 }
@@ -4849,7 +4988,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             document.getElementById('bulk_edit_notif').value = '';
 
             const modalEl = document.getElementById('editBulkAbsensiModal');
-            if (modalEl) {
+            if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                 if (!editBulkAbsensiModalInstance) {
                     editBulkAbsensiModalInstance = new bootstrap.Modal(modalEl);
                 }
@@ -4972,8 +5111,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
         // =====================================================================
         // INISIALISASI APLIKASI & DETEKSI SESI SSO OTOMATIS
-        // - Login awal tanpa sesi -> otomatis kembali ke tampilan Portal SSO.
-        // - Siswa masuk lewat Portal SSO -> wajib lolos cek 1 Akun 1 HP (30 menit).
         // =====================================================================
         async function bootActiveSsoSession(session, { isManualLogin = false } = {}) {
             currentSession = session;
@@ -5005,7 +5142,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
 
             // Wajib cek Anti Titip Absen (1 Akun 1 HP - 30 menit) untuk setiap akun SISWA
-            // Berlaku juga saat siswa login di Portal SSO lalu masuk ke SIPENA9!
             if (resUser.user.role === 'siswa') {
                 const deviceCheck = await verifyAndLockStudentDevice(
                     resUser.user.username,
@@ -5042,7 +5178,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 const lblId = document.getElementById('lblLoginIdentifier');
                 if (lblId) lblId.innerText = 'Username (Demo)';
                 const inputId = document.getElementById('loginUsername');
-                if (inputId) inputId.placeholder = 'admin / staff1 / wali10a / siswa1';
+                if (inputId) inputId.placeholder = 'admin / staff1 / walix1 / 25001';
                 applyAppLogo('');
                 checkPreviewLoginState();
                 isBooting = false;
@@ -5073,6 +5209,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     currentUser = null;
                     runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
                     secretsLoadedSuccessfully = false;
+                    waSecretVisible = false;
                     safeRemoveSession('authUser');
                     if (SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL && !hasLocalLoginOverride()) {
                         if (redirectToPortal()) return;
@@ -5093,7 +5230,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     await bootActiveSsoSession(session, { isManualLogin: false });
                 } else {
                     endLoading();
-                    // Login awal: langsung tampilkan halaman Portal SSO sebelum login!
                     if (SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL && !hasLocalLoginOverride()) {
                         if (redirectToPortal()) return;
                     }
@@ -5205,6 +5341,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
             const filterStatus = document.getElementById('filterStatus'); if (filterStatus) filterStatus.value = 'semua';
             const filterSearch = document.getElementById('filterSearch'); if (filterSearch) filterSearch.value = '';
+            rekapPage = 1;
 
             populateProfileIdentityCard();
 
@@ -5220,9 +5357,14 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 if (rekapControls) rekapControls.classList.remove('hidden');
                 if (divFilterCari) divFilterCari.classList.remove('hidden');
                 if (waliBanner) waliBanner.classList.remove('hidden');
+                const waliClasses = parseKelasList(currentUser.kelas);
                 const waliBadge = document.getElementById('waliKelasBadge');
-                if (waliBadge) waliBadge.innerText = currentUser.kelas || '-';
-                if (parseKelasList(currentUser.kelas).length > 1 && divFilterKelas) {
+                if (waliBadge) {
+                    waliBadge.innerText = waliClasses.length > 0
+                        ? waliClasses.join(', ') + ' (Hanya Baca)'
+                        : 'Belum ditetapkan \u2014 hubungi Super Admin';
+                }
+                if (waliClasses.length > 1 && divFilterKelas) {
                     divFilterKelas.classList.remove('hidden');
                 }
                 switchMenu('riwayat');
@@ -5389,12 +5531,22 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         function populateDispensasiSiswaDropdown() {
             const dropdown = document.getElementById('disp_username');
             if (!dropdown) return;
-            dropdown.innerHTML = '<option value="">-- Pilih Siswa --</option>';
-            const siswaList = allUsersData.filter(u => u.role === 'siswa');
-            siswaList.sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+            const siswaList = allUsersData
+                .filter(u => u.role === 'siswa')
+                .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+            const frag = document.createDocumentFragment();
+            const defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.textContent = '-- Pilih Siswa --';
+            frag.appendChild(defOpt);
             siswaList.forEach(s => {
-                dropdown.innerHTML += `<option value="${escapeHtml(s.username)}">${escapeHtml(s.nama)} (${escapeHtml(s.kelas)}) - ${escapeHtml(s.username)}</option>`;
+                const opt = document.createElement('option');
+                opt.value = s.username;
+                opt.textContent = `${s.nama} (${s.kelas}) - ${s.username}`;
+                frag.appendChild(opt);
             });
+            dropdown.innerHTML = '';
+            dropdown.appendChild(frag);
         }
 
         async function submitDispensasi(event) {
@@ -5454,14 +5606,44 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         }
 
         // =====================================================================
-        // KELOLA PENGGUNA & RESET KUNCI PERANGKAT
+        // KELOLA PENGGUNA & RESET KUNCI PERANGKAT (DENGAN PENCARIAN + PAGINASI)
         // =====================================================================
+        function debounceUserSearch() {
+            clearTimeout(userSearchTimer);
+            userSearchTimer = setTimeout(() => {
+                userPage = 1;
+                applyFilterPengguna();
+            }, 220);
+        }
+
+        function resetUserPageAndFilter() {
+            userPage = 1;
+            applyFilterPengguna();
+        }
+
+        function changeUserPage(delta) {
+            const maxPage = Math.max(1, Math.ceil(filteredUsersCache.length / userPageSize));
+            const next = userPage + delta;
+            if (next < 1 || next > maxPage) return;
+            userPage = next;
+            renderTabelPengguna(filteredUsersCache);
+        }
+
         function applyFilterPengguna() {
+            const q = (document.getElementById('filterUserSearch')?.value || '').trim().toLowerCase();
             const roleVal = document.getElementById('filterUserRole').value;
             const kelasVal = document.getElementById('filterUserKelas').value;
             let filtered = allUsersData;
             if (roleVal !== 'semua') filtered = filtered.filter(u => u.role === roleVal);
             if (kelasVal !== 'semua') filtered = filtered.filter(u => isClassMatched(kelasVal, parseKelasList(u.kelas)));
+            if (q) {
+                filtered = filtered.filter(u =>
+                    String(u.nama || '').toLowerCase().includes(q) ||
+                    String(u.username || '').toLowerCase().includes(q) ||
+                    String(u.email || '').toLowerCase().includes(q)
+                );
+            }
+            filteredUsersCache = filtered;
             renderTabelPengguna(filtered);
         }
 
@@ -5476,7 +5658,10 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             });
             const uniqueClasses = Array.from(classSet).sort();
             uniqueClasses.forEach(kelas => {
-                dropdown.innerHTML += `<option value="${escapeHtml(kelas)}">${escapeHtml(kelas)}</option>`;
+                const opt = document.createElement('option');
+                opt.value = kelas;
+                opt.textContent = kelas;
+                dropdown.appendChild(opt);
             });
             if (uniqueClasses.includes(currentVal)) dropdown.value = currentVal;
         }
@@ -5512,16 +5697,36 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             if (!tbody) return;
             tbody.innerHTML = '';
             userMap = {};
+            allUsersData.forEach(u => { userMap[u.username] = u; });
 
-            if (!dataArray || dataArray.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada pengguna terdaftar</td></tr>';
+            const total = dataArray ? dataArray.length : 0;
+            const maxPage = Math.max(1, Math.ceil(total / userPageSize));
+            if (userPage > maxPage) userPage = maxPage;
+            const from = (userPage - 1) * userPageSize;
+            const pageSlice = total > 0 ? dataArray.slice(from, from + userPageSize) : [];
+
+            const countEl = document.getElementById('userCountInfo');
+            if (countEl) {
+                countEl.innerText = total === 0
+                    ? 'Menampilkan 0 pengguna'
+                    : `Menampilkan ${from + 1}\u2013${Math.min(from + userPageSize, total)} dari ${total} pengguna`;
+            }
+            const lblPage = document.getElementById('userPageLabel');
+            if (lblPage) lblPage.innerText = `${userPage} / ${maxPage}`;
+            const prevBtn = document.getElementById('userPrevBtn');
+            const nextBtn = document.getElementById('userNextBtn');
+            if (prevBtn) prevBtn.disabled = userPage <= 1;
+            if (nextBtn) nextBtn.disabled = userPage >= maxPage;
+
+            if (pageSlice.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada pengguna yang cocok</td></tr>';
                 return;
             }
 
             const canWriteMaster = !isLiveSupabase() || Boolean(currentUser?.isSuperAdmin);
+            const frag = document.createDocumentFragment();
 
-            dataArray.forEach(user => {
-                userMap[user.username] = user;
+            pageSlice.forEach(user => {
                 const safeUser = escapeHtml(user.username);
                 const encodedUser = safeEncodeArg(user.username);
                 const roleBadge = user.role === 'admin'
@@ -5529,21 +5734,26 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     : (user.role === 'walikelas'
                         ? 'bg-warning text-dark'
                         : (user.role === 'staff' || user.role === 'gurubk' ? 'bg-info' : 'bg-success'));
-                const roleText = user.role === 'walikelas' ? 'WALI KELAS' : String(user.role || '').toUpperCase();
+                const roleText = user.role === 'walikelas'
+                    ? 'WALI KELAS'
+                    : (user.role === 'gurubk' ? 'GURU BK' : String(user.role || '').toUpperCase());
                 const isProtected = user.isProtectedAdmin || user.username === 'admin';
 
                 const checkboxHTML = (!canWriteMaster || isProtected) ? '' : `<input type="checkbox" class="form-check-input m-0 user-checkbox" value="${safeUser}" onchange="cekPilihHapus()">`;
                 const resetDeviceBtn = user.role === 'siswa'
-                    ? `<button class="btn btn-sm btn-warning me-1" onclick="resetDeviceUser(decodeURIComponent('${encodedUser}'))" title="Reset Kunci Perangkat 30 Menit"><i class="fas fa-unlink"></i></button>`
+                    ? `<button type="button" class="btn btn-sm btn-warning me-1" onclick="resetDeviceUser(decodeURIComponent('${encodedUser}'))" title="Reset Kunci Perangkat 30 Menit"><i class="fas fa-unlink"></i></button>`
                     : '';
                 const editDeleteBtns = (!canWriteMaster || isProtected)
                     ? ''
-                    : `<button class="btn btn-sm btn-outline-primary me-1" onclick="bukaEditModal(decodeURIComponent('${encodedUser}'))" title="Edit"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger" onclick="hapusAkun(decodeURIComponent('${encodedUser}'))" title="Hapus / Cabut Akses"><i class="fas fa-trash"></i></button>`;
+                    : `<button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="bukaEditModal(decodeURIComponent('${encodedUser}'))" title="Edit"><i class="fas fa-edit"></i></button><button type="button" class="btn btn-sm btn-danger" onclick="hapusAkun(decodeURIComponent('${encodedUser}'))" title="Hapus / Cabut Akses"><i class="fas fa-trash"></i></button>`;
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `<td class="text-center">${checkboxHTML}</td><td class="fw-semibold">${safeUser}</td><td>${escapeHtml(user.nama)}</td><td><span class="badge rounded-pill ${roleBadge}" style="font-size: 0.7rem;">${escapeHtml(roleText)}</span></td><td>${escapeHtml(user.kelas || '-')}</td><td class="text-end text-nowrap">${resetDeviceBtn}${editDeleteBtns}</td>`;
-                tbody.appendChild(tr);
+                frag.appendChild(tr);
             });
+            tbody.appendChild(frag);
+            const checkAll = document.getElementById('checkAll'); if (checkAll) checkAll.checked = false;
+            cekPilihHapus();
         }
 
         function resetDeviceUser(username) {
@@ -5580,7 +5790,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         function toggleSelectAll() {
             const checkAll = document.getElementById('checkAll');
             if (!checkAll) return;
-            document.querySelectorAll('.user-checkbox').forEach(cb => cb.checked = checkAll.checked);
+            document.querySelectorAll('.user-checkbox').forEach(cb => { cb.checked = checkAll.checked; });
             cekPilihHapus();
         }
 
@@ -5684,7 +5894,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
 
             const modalEl = document.getElementById('editUserModal');
-            if (modalEl) {
+            if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                 if (!editModalInstance) editModalInstance = new bootstrap.Modal(modalEl);
                 editModalInstance.show();
             }
@@ -5959,14 +6169,14 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
         }
 
         // =====================================================================
-        // IMPORT & EXPORT EXCEL / PDF
+        // IMPORT & EXPORT EXCEL / PDF (MEMBACA PENUH DARI currentFilteredData)
         // =====================================================================
         function downloadTemplateExcel() {
-            const templateData = [{ username: 'siswa1', password: '123', nama: 'Budi', kelas: '10A', wa_siswa: '081..', wa_ortu: '082..', nama_walikelas: 'Bpk. Guru', wa_walikelas: '0812..' }];
+            const templateData = [{ username: '25001', password: '', nama: 'Andi Susanto', kelas: 'X-1', wa_siswa: '081..', wa_ortu: '082..', nama_walikelas: 'Bpk. Budi', wa_walikelas: '0812..' }];
             const ws = XLSX.utils.json_to_sheet(templateData);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'DataSiswa');
-            XLSX.writeFile(wb, 'Template_Siswa.xlsx');
+            XLSX.writeFile(wb, 'Template_Siswa_SIPENA9.xlsx');
         }
 
         function prosesImportExcel() {
@@ -5977,7 +6187,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             reader.onload = function (e) {
                 try {
                     const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-                    const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '' });
+                    const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '', raw: false });
                     if (jsonData.length === 0 || (!Object.prototype.hasOwnProperty.call(jsonData[0], 'username') && !Object.prototype.hasOwnProperty.call(jsonData[0], 'nis'))) {
                         throw new Error('Format tidak valid. Wajib memiliki kolom username atau nis.');
                     }
@@ -6014,13 +6224,25 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
         }
 
+        function getExportDataFromFiltered() {
+            return (currentFilteredData || []).map(item => ({
+                'Waktu Absen': item.timestamp || '-',
+                'NIS / Username': item.username || '-',
+                'Nama Siswa': item.nama || '-',
+                'Kelas': item.kelas || '-',
+                'Status Kehadiran': item.status || '-',
+                'Lokasi / Keterangan': item.lokasi || '-',
+                'Notif WA': formatNotifWaPlain(item.notif_wa)
+            }));
+        }
+
         function exportKeExcel() {
             try {
-                const visibleData = getVisibleTableData();
-                if (visibleData.length === 0) return Swal.fire('Info', 'Tidak ada data', 'info');
-                const ws = XLSX.utils.json_to_sheet(visibleData);
+                const exportData = getExportDataFromFiltered();
+                if (exportData.length === 0) return Swal.fire('Info', 'Tidak ada data untuk diekspor', 'info');
+                const ws = XLSX.utils.json_to_sheet(exportData);
                 const wb = XLSX.utils.book_new();
-                ws['!cols'] = [{ wch: 20 }, { wch: 25 }, { wch: 10 }, { wch: 15 }, { wch: 35 }, { wch: 30 }];
+                ws['!cols'] = [{ wch: 20 }, { wch: 15 }, { wch: 26 }, { wch: 10 }, { wch: 16 }, { wch: 36 }, { wch: 32 }];
                 XLSX.utils.book_append_sheet(wb, ws, 'Rekap');
                 const suffix = currentUser?.role === 'walikelas'
                     ? `_Kelas_${String(currentUser.kelas || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`
@@ -6038,12 +6260,12 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 }
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF('landscape');
-                const visibleData = getVisibleTableData();
-                if (visibleData.length === 0) return Swal.fire('Info', 'Tidak ada data untuk diekspor', 'info');
-                const tableColumn = ['Waktu Absen', 'Nama Siswa', 'Kelas', 'Status', 'Koordinat Lokasi', 'Notif WA'];
-                const tableRows = visibleData.map(item => [
-                    item['Waktu Absen'], item['Nama Siswa'], item['Kelas'],
-                    item['Status Kehadiran'], item['Koordinat Lokasi'], item['Notif WA']
+                const exportData = getExportDataFromFiltered();
+                if (exportData.length === 0) return Swal.fire('Info', 'Tidak ada data untuk diekspor', 'info');
+                const tableColumn = ['Waktu Absen', 'NIS', 'Nama Siswa', 'Kelas', 'Status', 'Lokasi / Keterangan', 'Notif WA'];
+                const tableRows = exportData.map(item => [
+                    item['Waktu Absen'], item['NIS / Username'], item['Nama Siswa'],
+                    item['Kelas'], item['Status Kehadiran'], item['Lokasi / Keterangan'], item['Notif WA']
                 ]);
                 const kelasTitle = currentUser?.role === 'walikelas' ? ` - Kelas ${currentUser.kelas}` : '';
                 const filterWaktu = document.getElementById('filterWaktu');
@@ -6053,13 +6275,13 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                 doc.text(`Laporan Rekapitulasi Absensi Siswa - SMAN 9 Surabaya${kelasTitle}`, 14, 15);
                 doc.setFontSize(9.5);
                 doc.setTextColor(100);
-                doc.text(`Periode: ${periodLabel}  |  Dicetak pada: ${new Date().toLocaleString('id-ID')}`, 14, 21.5);
+                doc.text(`Periode: ${periodLabel}  |  Total: ${exportData.length} baris  |  Dicetak pada: ${new Date().toLocaleString('id-ID')}`, 14, 21.5);
                 doc.autoTable({
                     head: [tableColumn],
                     body: tableRows,
                     startY: 27,
                     theme: 'grid',
-                    styles: { fontSize: 8.5, cellPadding: 2.8 },
+                    styles: { fontSize: 8, cellPadding: 2.5 },
                     headStyles: { fillColor: [2, 119, 189], textColor: [255, 255, 255] },
                     alternateRowStyles: { fillColor: [244, 249, 255] }
                 });
@@ -6078,7 +6300,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
             Swal.fire({
                 title: 'Hapus Riwayat Absensi?',
-                text: `Yakin ingin menghapus ${currentFilteredData.length} data absensi yang tampil?`,
+                text: `Yakin ingin menghapus ${currentFilteredData.length} data absensi yang sesuai filter saat ini?`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#dc2626',
@@ -6110,33 +6332,28 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             });
         }
 
-        function getVisibleTableData() {
-            const visibleData = [];
-            const rows = document.querySelectorAll('#tableBody tr');
-            if (rows.length === 0 || rows[0].innerText.includes('Belum ada data')) return [];
-            rows.forEach(tr => {
-                const cols = tr.querySelectorAll('td');
-                if (cols.length >= 6) {
-                    const offset = cols.length >= 7 ? 1 : 0;
-                    visibleData.push({
-                        'Waktu Absen': cols[offset].innerText,
-                        'Nama Siswa': cols[offset + 1].innerText,
-                        'Kelas': cols[offset + 2].innerText,
-                        'Status Kehadiran': cols[offset + 3].innerText,
-                        'Koordinat Lokasi': cols[offset + 4].innerText,
-                        'Notif WA': cols[offset + 5].innerText.replace(/\n/g, ' ')
-                    });
-                }
-            });
-            return visibleData;
-        }
-
         // =====================================================================
-        // REKAP LAPORAN & FILTER (TERMASUK 1 SEMESTER PENUH)
+        // REKAP LAPORAN, FILTER & PAGINASI (TERMASUK 1 SEMESTER PENUH)
         // =====================================================================
         function onFilterWaktuChange() {
-            // Memuat ulang dari server agar rentang Semester Ini / Semester Lalu / Semua Waktu selalu akurat
+            rekapPage = 1;
             loadData();
+        }
+
+        function onRekapPageSizeChange() {
+            const sel = document.getElementById('rekapPageSize');
+            rekapPageSize = sel ? Number(sel.value) : 100;
+            rekapPage = 1;
+            renderTable(currentFilteredData);
+        }
+
+        function changeRekapPage(delta) {
+            if (rekapPageSize <= 0) return;
+            const maxPage = Math.max(1, Math.ceil(currentFilteredData.length / rekapPageSize));
+            const next = rekapPage + delta;
+            if (next < 1 || next > maxPage) return;
+            rekapPage = next;
+            renderTable(currentFilteredData);
         }
 
         function updateRekapSummaryBadges(dataArray) {
@@ -6156,7 +6373,6 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             setTxt('sumTerlambat', terlambat);
             setTxt('sumIzin', izin);
             setTxt('sumAlpa', alpa);
-            setTxt('tableCountInfo', total === 0 ? 'Menampilkan 0 data' : `Menampilkan 1–${total} dari ${total} data`);
         }
 
         function applyFilter() {
@@ -6174,9 +6390,16 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
             if (range.start && range.end) {
                 filtered = filtered.filter(d => {
-                    const ts = String(d.timestamp || '').replace('T', ' ').trim();
-                    return ts >= range.start && ts <= range.end;
+                    const rawTs = String(d.timestamp || '').replace('T', ' ').trim();
+                    if (!rawTs) return false;
+                    const normalized = rawTs.length === 10 ? `${rawTs} 00:00:00` : rawTs.substring(0, 19);
+                    return normalized >= range.start && normalized <= range.end;
                 });
+            }
+
+            if (currentUser && currentUser.role === 'walikelas') {
+                const waliClasses = parseKelasList(currentUser.kelas);
+                filtered = filtered.filter(d => isClassMatched(d.kelas, waliClasses));
             }
 
             if (currentUser && currentUser.role !== 'siswa' && filterKelasVal !== 'semua') {
@@ -6195,6 +6418,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             }
 
             currentFilteredData = filtered;
+            rekapPage = 1;
             const visibleIdSet = new Set(filtered.map(d => String(d.id ?? '')));
             selectedAbsensiIds.forEach(id => {
                 if (!visibleIdSet.has(id)) selectedAbsensiIds.delete(id);
@@ -6218,7 +6442,10 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                     divFilterKelas.classList.toggle('hidden', waliClasses.length <= 1);
                 }
                 waliClasses.forEach(kelas => {
-                    dropdown.innerHTML += `<option value="${escapeHtml(kelas)}">${escapeHtml(kelas)}</option>`;
+                    const opt = document.createElement('option');
+                    opt.value = kelas;
+                    opt.textContent = kelas;
+                    dropdown.appendChild(opt);
                 });
                 if (waliClasses.includes(prevVal)) dropdown.value = prevVal;
                 return;
@@ -6227,7 +6454,10 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             if (divFilterKelas) divFilterKelas.classList.remove('hidden');
             const uniqueClasses = [...new Set(data.map(item => item.kelas))].filter(k => k && k !== '-').sort();
             uniqueClasses.forEach(kelas => {
-                dropdown.innerHTML += `<option value="${escapeHtml(kelas)}">${escapeHtml(kelas)}</option>`;
+                const opt = document.createElement('option');
+                opt.value = kelas;
+                opt.textContent = kelas;
+                dropdown.appendChild(opt);
             });
             if (uniqueClasses.includes(prevVal)) dropdown.value = prevVal;
         }
@@ -6248,7 +6478,7 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                             const kelasList = parseKelasList(currentUser.kelas);
                             viewData = mockDB_Absensi.filter(d => isClassMatched(d.kelas, kelasList));
                             const waliBadge = document.getElementById('waliKelasBadge');
-                            if (waliBadge) waliBadge.innerText = kelasList.join(', ') || '-';
+                            if (waliBadge) waliBadge.innerText = kelasList.length ? kelasList.join(', ') + ' (Hanya Baca)' : '-';
                         }
                         allAbsensiData = [...viewData].reverse();
                         if (currentUser && currentUser.role !== 'siswa') {
@@ -6263,7 +6493,11 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
                         if (currentUser.role === 'walikelas' && res.updatedKelas !== undefined) {
                             currentUser.kelas = res.updatedKelas;
                             const waliBadge = document.getElementById('waliKelasBadge');
-                            if (waliBadge) waliBadge.innerText = res.updatedKelas || '-';
+                            if (waliBadge) {
+                                waliBadge.innerText = res.updatedKelas && res.updatedKelas !== '-'
+                                    ? `${res.updatedKelas} (Hanya Baca)`
+                                    : 'Belum ditetapkan \u2014 hubungi Super Admin';
+                            }
                             updateAnnouncementBarMessage();
                         }
                         allAbsensiData = res.data;
@@ -6292,13 +6526,40 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
             if (thCheck) thCheck.classList.toggle('hidden', !showCheck);
             const colSpan = showCheck ? 7 : 6;
 
+            const list = dataArray || [];
+            const total = list.length;
+            const effectiveSize = rekapPageSize > 0 ? rekapPageSize : Math.max(1, total);
+            const maxPage = Math.max(1, Math.ceil(total / effectiveSize));
+            if (rekapPage > maxPage) rekapPage = maxPage;
+            const from = rekapPageSize > 0 ? (rekapPage - 1) * rekapPageSize : 0;
+            const slice = total > 0
+                ? (rekapPageSize > 0 ? list.slice(from, from + rekapPageSize) : list)
+                : [];
+
+            const countEl = document.getElementById('tableCountInfo');
+            if (countEl) {
+                countEl.innerText = total === 0
+                    ? 'Menampilkan 0 data'
+                    : `Menampilkan ${from + 1}\u2013${Math.min(from + slice.length, total)} dari ${total} data`;
+            }
+            const pagerWrap = document.getElementById('rekapPagerBtns');
+            if (pagerWrap) pagerWrap.classList.toggle('hidden', rekapPageSize <= 0);
+            const lblPage = document.getElementById('rekapPageLabel');
+            if (lblPage) lblPage.innerText = `${rekapPage} / ${maxPage}`;
+            const prevBtn = document.getElementById('rekapPrevBtn');
+            const nextBtn = document.getElementById('rekapNextBtn');
+            if (prevBtn) prevBtn.disabled = rekapPage <= 1;
+            if (nextBtn) nextBtn.disabled = rekapPage >= maxPage;
+
             tbody.innerHTML = '';
-            if (!dataArray || dataArray.length === 0) {
+            if (slice.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-4 text-muted">Belum ada data</td></tr>`;
                 updateBulkAbsensiUI();
                 return;
             }
-            dataArray.forEach(item => {
+
+            const frag = document.createDocumentFragment();
+            slice.forEach(item => {
                 const statusStr = String(item.status || '-');
                 const badgeClass = statusStr === 'Terlambat' ? 'bg-terlambat' :
                     statusStr === 'Tidak Hadir' ? 'bg-alpa' :
@@ -6337,8 +6598,9 @@ Seluruh Fitur Aplikasi Dipertahankan 100%:
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `${checkTd}<td class="text-nowrap">${escapeHtml(item.timestamp || '-')}</td><td class="fw-semibold text-dark">${escapeHtml(item.nama || '-')}</td><td><span class="badge rounded-pill" style="background:#f1f5f9; color:#334155; font-size:0.72rem;">${escapeHtml(item.kelas || '-')}</span></td><td><span class="status-badge ${badgeClass}">${escapeHtml(statusStr)}</span></td><td><small class="text-muted"><i class="fas fa-map-pin me-1" style="color:#0284c7;"></i>${escapeHtml(item.lokasi || '-')}</small></td><td>${notifBadge}</td>`;
-                tbody.appendChild(tr);
+                frag.appendChild(tr);
             });
+            tbody.appendChild(frag);
             updateBulkAbsensiUI();
         }
 
