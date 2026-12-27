@@ -1,44 +1,39 @@
 <!--
 ================================================================================
-SIPENA9 - SISTEM PRESENSI SMAN 9 SURABAYA (VERSI UTUH, TERBARU & TERLENGKAP)
-TERINTEGRASI PORTAL SSO + 1 PROYEK SUPABASE TERPUSAT + EDGE FUNCTION send-wa
+SIPENA9 - SISTEM PRESENSI SMAN 9 SURABAYA (VERSI UTUH & TERLENGKAP - SSO TERPADU)
+TERHUBUNG KE 1 PROYEK SUPABASE TERPUSAT + SAME-ORIGIN SSO GITHUB PAGES
 TEMA: SKY & OCEAN BLUE | FONT: POPPINS (RINGKAS & ELEGAN) | IKON SISTEM BAWAAN
 ================================================================================
-Seluruh Fitur Asli Dipertahankan 100%:
+Seluruh Fitur Aplikasi Dipertahankan 100%:
 - Tema Sky & Ocean Blue dengan font Poppins skala ringkas & responsif HP/Desktop.
-- Ikon sekolah bawaan sistem + SVG favicon inline (opsional upload logo kustom).
-- Menu "Profil Saya" tepat di bawah menu "Dashboard" (plus ringkasan akun SSO).
-- Pengaturan Tulisan Berjalan (Marquee) & saklar Berjalan/Diam.
+- Ikon sekolah bawaan sistem + SVG favicon inline (tanpa perlu upload gambar).
+- Menu "Profil Saya" tepat di bawah menu "Dashboard" (identitas SSO, ganti password,
+  status kunci perangkat Anti Titip Absen, dan panduan instalasi PWA).
+- Pengaturan Tulisan Berjalan (Marquee) & saklar Berjalan/Diam di Pengaturan Sistem.
 - Pengaturan "Mode & Kalender Libur" ON/OFF Global & Per Angkatan (X, XI, XII).
-- Role Wali Kelas otomatis membuka rekap siswa sesuai kelas binaannya.
-- Filter Rekap Laporan langsung dari server: Hari Ini, 7 Hari Terakhir,
-  Bulan Ini, Semester Ini (Ganjil/Genap), Semester Lalu, dan Semua Waktu.
+- Role Wali Kelas otomatis membuka rekap absensi siswa sesuai kelas binaannya.
 - Shape Rekap Laporan & Filter Data kompak dengan panah buka-tutup (collapsible).
+- Filter Rekap Server-Side: Hari Ini, 7 Hari Terakhir, Bulan Ini, Semester Ini,
+  Semester Lalu, dan Semua Waktu (bisa memantau penuh 1 semester).
 - Checklist Edit & Hapus Massal pada Rekap Laporan (khusus Admin).
-- Validasi GPS anti-fake + tombol "Segarkan GPS", Cooldown perangkat 30 menit.
-- Dispensasi multi-hari, Broadcast WA massal, Import/Export Excel & PDF.
-
-Optimasi Performa (Siap 1.000 Siswa) & Keamanan SSO:
-- storageKey bersama: 'sman9_sso_auth_token' (identik dengan Portal SSO).
-- PORTAL_URL memakai jalur relatif same-origin '../portal/'.
-- Kredensial proyek pusat tertanam & fallback ke localStorage Portal bila perlu.
-- apiCekAbsenHariIni(): cek cepat 1 baris hari ini (tanpa fetchAllRows).
-- Cache ringan sipena_settings selama 5 menit di sessionStorage (tanpa API Key).
-- sipena_secrets (API Key MoonWA) HANYA dimuat di memori khusus Super Admin.
-- Simpan absen/izin duluan (anti klik ganda) + pengiriman WA non-blocking via
-  Edge Function "send-wa" (keepalive: true) tanpa menahan UI siswa.
-- Aman memperbarui profil staff/wali tanpa menimpa kolom NIP/username/jabatan.
-- Kotak diagnosa #ssoDiagBox pada halaman login bila sesi SSO belum terbawa.
-- Sinkronisasi login/logout/refresh token lintas tab same-origin dengan Portal.
-
-Panduan Singkat Aktivasi:
-1. Upload file ini sebagai "index.html" pada repo GitHub "sipena9" (sejajar "portal").
-2. Pastikan GitHub Pages aktif di Settings -> Pages (Branch: main, Folder: / root).
-3. Pastikan Edge Function "send-wa" sudah ter-deploy & API Key MoonWA tersimpan
-   di tabel "sipena_secrets" (menu Pengaturan Sistem / Portal Integrasi & Secrets).
-4. (Opsional) Jalankan unique index anti absen ganda di SQL Editor Supabase:
-     CREATE UNIQUE INDEX IF NOT EXISTS uq_sipena_absensi_user_day
-     ON public.sipena_absensi (username, left(timestamp, 10));
+- Validasi GPS anti-fake + tombol Segarkan GPS + anti klik ganda.
+- Anti Titip Absen (1 Akun 1 HP selama 30 menit):
+    * Perangkat HP yang sudah dipakai 1 siswa terkunci 30 menit (tidak bisa dipakai
+      siswa lain walaupun sudah logout & login ulang lewat Portal SSO).
+    * Akun siswa yang aktif di 1 HP terkunci 30 menit (tidak bisa login/absen di
+      HP kedua secara bersamaan).
+    * Kunci perangkat TIDAK ikut terhapus saat Logout; dapat direset Admin/Staff
+      lewat tombol Reset Perangkat di menu Kelola Pengguna.
+- Alur Portal SSO Penuh:
+    * Saat SIPENA9 dibuka tanpa sesi aktif di domain live -> otomatis redirect
+      ke tampilan Portal SSO sebelum login (../portal/).
+    * Saat Logout dari SIPENA9 -> sesi SSO ditutup & otomatis kembali ke
+      tampilan Portal SSO sebelum login (../portal/).
+- Optimasi Skala 1.000 Siswa:
+    * Cek absen harian 1 baris (apiCekAbsenHariIni), tanpa tarik riwayat penuh.
+    * Cache ringan sipena_settings 5 menit di sessionStorage (tanpa API Key WA).
+    * Simpan presensi/izin lebih dulu + kirim WA non-blocking via Edge Function.
+    * Dispensasi multi-hari, Broadcast WA massal, Import Safe Merge & Export Excel/PDF.
 ================================================================================
 -->
 <!DOCTYPE html>
@@ -60,7 +55,7 @@ Panduan Singkat Aktivasi:
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- External JS Libraries (URL Supabase JS identik dengan Portal SSO untuk cache bersama) -->
+    <!-- External JS Libraries (versi SDK disamakan dengan Portal SSO) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -152,7 +147,7 @@ Panduan Singkat Aktivasi:
             inset: 0;
             width: 100%;
             height: 100%;
-            background: rgba(240, 248, 255, 0.92);
+            background: rgba(240, 248, 255, 0.94);
             backdrop-filter: blur(6px);
             z-index: 9999;
             display: none;
@@ -471,6 +466,51 @@ Panduan Singkat Aktivasi:
             background: #f5faff;
             border: 1px solid #d9eaf8;
             border-radius: 13px;
+        }
+
+        /* Kartu Identitas SSO & Status Perangkat di Profil Saya */
+        .profile-info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        @media (min-width: 992px) {
+            .profile-info-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .profile-info-item {
+            background: #ffffff;
+            border: 1px solid #d9eaf8;
+            border-radius: 11px;
+            padding: 9px 12px;
+        }
+
+        .profile-info-item .lbl {
+            font-size: 0.69rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .profile-info-item .val {
+            font-size: 0.82rem;
+            color: var(--text-dark);
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        /* Chip Status Anti Titip Absen */
+        .device-lock-banner {
+            background: linear-gradient(90deg, #f0fdf4 0%, #ecfdf5 100%);
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #16a34a;
+            color: #14532d;
+            border-radius: 11px;
+            padding: 8px 12px;
+            font-size: 0.76rem;
         }
 
         /* Panel Pengaturan Mode & Libur Per Angkatan */
@@ -994,7 +1034,7 @@ Panduan Singkat Aktivasi:
             border-bottom: 3px solid var(--brand-accent);
         }
 
-        /* Halaman Login */
+        /* Halaman Login Fallback (untuk Mode Preview / ?local_login=1 / Sandbox) */
         .login-wrapper {
             min-height: 100vh;
             display: flex;
@@ -1045,15 +1085,17 @@ Panduan Singkat Aktivasi:
             font-weight: 600;
         }
 
+        /* Kotak diagnosa SSO bila dibuka di preview / ?local_login=1 */
         .sso-diag-box {
             background: #fffbeb;
             border: 1px solid #fcd34d;
+            border-left: 4px solid #f59e0b;
             color: #78350f;
             border-radius: 11px;
             padding: 9px 12px;
-            font-size: 0.73rem;
+            font-size: 0.72rem;
             line-height: 1.45;
-            word-break: break-word;
+            text-align: left;
         }
 
         /* Stat Cards Dashboard */
@@ -1129,6 +1171,7 @@ Panduan Singkat Aktivasi:
 
         .bt-success { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
         .bt-danger { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .bt-process { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
         .bt-skip { background-color: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
 
         .modal-content {
@@ -1162,7 +1205,7 @@ Panduan Singkat Aktivasi:
         <h6 class="mt-3 fw-semibold" style="color: #0277bd; font-size: 0.92rem;" id="loadingText">Menyiapkan Aplikasi...</h6>
     </div>
 
-    <!-- BADGE MODE PREVIEW (muncul otomatis hanya jika kredensial Supabase belum diisi/diwarisi dari Portal) -->
+    <!-- BADGE MODE PREVIEW (muncul otomatis hanya jika kredensial Supabase belum tersedia) -->
     <div id="previewAlert" class="preview-alert hidden">
         <i class="fas fa-flask me-1"></i> MODE PREVIEW (SIMULASI)
     </div>
@@ -1170,7 +1213,8 @@ Panduan Singkat Aktivasi:
     <!-- BACKDROP SIDEBAR MOBILE -->
     <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
 
-    <!-- VIEW: LOGIN (Muncul bila dibuka langsung tanpa sesi SSO aktif / Mode Preview) -->
+    <!-- VIEW: LOGIN FALLBACK (hanya tampil di Mode Preview, sandbox preview, atau ?local_login=1) -->
+    <!-- Pada deployment GitHub Pages normal, tanpa sesi SSO otomatis dialihkan ke Portal SSO sebelum login -->
     <div id="loginView" class="login-wrapper hidden">
         <div class="container">
             <div class="row justify-content-center">
@@ -1204,14 +1248,14 @@ Panduan Singkat Aktivasi:
                             </div>
 
                             <button type="submit" class="btn btn-primary w-100 py-2 mb-2 shadow-sm">Login <i class="fas fa-arrow-right ms-2"></i></button>
-                            <a id="btnLoginViaPortal" href="../portal/" class="btn btn-outline-primary w-100 py-2 mb-3 hidden">
-                                <i class="fas fa-th-large me-1"></i> Masuk lewat Portal SSO
+                            <a id="btnLoginViaPortal" href="../portal/" class="btn btn-outline-primary w-100 py-2 mb-3 hidden js-portal-link">
+                                <i class="fas fa-th-large me-1"></i> Kembali ke Portal SSO
                             </a>
 
                             <div id="ssoDiagBox" class="sso-diag-box mb-3 hidden"></div>
 
                             <div class="text-center mt-1 small text-muted" style="font-size: 0.78rem;">
-                                <i class="fas fa-shield-alt text-success me-1"></i> Dilengkapi Anti-Spam &amp; Sesi SSO Terpadu
+                                <i class="fas fa-shield-alt text-success me-1"></i> Anti Titip Absen: 1 Akun 1 HP (30 Menit)
                             </div>
                         </form>
                     </div>
@@ -1261,7 +1305,7 @@ Panduan Singkat Aktivasi:
                     <a href="../portal/" class="btn btn-portal-theme js-portal-link" title="Kembali ke Launcher Portal SSO">
                         <i class="fas fa-th-large"></i><span class="d-none d-sm-inline ms-1">Portal</span>
                     </a>
-                    <button class="btn btn-logout-theme" onclick="handleLogout()" title="Logout SSO"><i class="fas fa-power-off"></i><span class="d-none d-sm-inline ms-1">Logout</span></button>
+                    <button class="btn btn-logout-theme" onclick="handleLogout()" title="Logout & Kembali ke Portal SSO"><i class="fas fa-power-off"></i><span class="d-none d-sm-inline ms-1">Logout</span></button>
                 </div>
             </div>
 
@@ -1324,18 +1368,19 @@ Panduan Singkat Aktivasi:
                     <div class="mb-3 pb-2 border-bottom" style="border-color: #e2effa !important;">
                         <h4 class="section-title">Validasi Kehadiran</h4>
                     </div>
-                    <div class="alert alert-info mb-3 py-2 px-3"><strong>Info Siswa:</strong> Nama: <span id="infoNama"></span> | Kelas: <span id="infoKelas"></span></div>
+                    <div class="alert alert-info mb-2 py-2 px-3"><strong>Info Siswa:</strong> Nama: <span id="infoNama"></span> | Kelas: <span id="infoKelas"></span></div>
+                    <div id="siswaDeviceLockBadge" class="device-lock-banner mb-3 hidden">
+                        <i class="fas fa-mobile-alt me-1"></i> <span id="siswaDeviceLockText">Anti Titip Absen Aktif: 1 akun 1 HP.</span>
+                    </div>
 
                     <div class="text-center mb-3 p-3 p-md-4 soft-panel">
                         <p class="mb-1 text-muted fw-semibold small">Status Lokasi GPS Anda:</p>
                         <h6 id="locationStatus" class="text-warning mb-1 fw-bold">Mencari lokasi... <i class="fas fa-spinner fa-spin"></i></h6>
                         <small id="locationCoords" class="text-muted"></small>
                         <div id="gpsAlert" class="gps-alert text-danger fw-semibold small mt-2"></div>
-                        <div class="mt-2">
-                            <button type="button" id="btnRefreshGps" class="btn btn-outline-primary btn-sm" onclick="initGeolocation()">
-                                <i class="fas fa-location-crosshairs me-1"></i> Segarkan GPS
-                            </button>
-                        </div>
+                        <button type="button" id="btnRefreshGps" class="btn btn-sm btn-outline-primary mt-2" onclick="initGeolocation()">
+                            <i class="fas fa-crosshairs me-1"></i> Segarkan GPS
+                        </button>
                     </div>
 
                     <div id="absenButtonContainer" class="row justify-content-center">
@@ -1512,8 +1557,8 @@ Panduan Singkat Aktivasi:
                                             <option value="harian">Hari Ini</option>
                                             <option value="mingguan">7 Hari Terakhir</option>
                                             <option value="bulanan">Bulan Ini</option>
-                                            <option value="semester_ini">Semester Ini (Ganjil/Genap)</option>
-                                            <option value="semester_lalu">Semester Lalu</option>
+                                            <option value="semester_ini" id="optSemesterIni">Semester Ini</option>
+                                            <option value="semester_lalu" id="optSemesterLalu">Semester Lalu</option>
                                             <option value="semua">Semua Waktu</option>
                                         </select>
                                     </div>
@@ -1582,27 +1627,29 @@ Panduan Singkat Aktivasi:
                         </div>
                         <div class="px-3 py-1 bg-white border-top small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-color: #e6eef6 !important; font-size: 0.72rem;">
                             <span id="tableCountInfo">Menampilkan 0 data</span>
-                            <div class="d-flex align-items-center gap-2">
-                                <span style="font-size: 0.68rem;">*Terkirim = dikirim non-blocking di latar belakang</span>
-                                <span class="badge rounded-pill" style="background: #eaf3fb; color: #0277bd;">WIB (Asia/Jakarta)</span>
-                            </div>
+                            <span class="badge rounded-pill" style="background: #eaf3fb; color: #0277bd;">WIB (Asia/Jakarta)</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- HALAMAN PROFIL -->
+                <!-- HALAMAN PROFIL (Identitas SSO + Status Anti Titip Absen + Ganti Password + Panduan PWA) -->
                 <div id="pageProfil" class="card card-custom p-3 p-md-4 mb-4 hidden">
                     <div class="mb-3 pb-2 border-bottom" style="border-color: #e2effa !important;">
-                        <h4 class="section-title">Pengaturan Profil</h4>
+                        <h4 class="section-title">Profil Saya</h4>
                     </div>
-                    <div id="profilSsoInfoBox" class="soft-panel p-3 mb-3 hidden">
-                        <div class="row g-2 small">
-                            <div class="col-6 col-md-3"><span class="text-muted d-block">Nama</span><strong id="profilInfoNama">-</strong></div>
-                            <div class="col-6 col-md-3"><span class="text-muted d-block">Email / NIS</span><strong id="profilInfoIdentitas" class="text-break">-</strong></div>
-                            <div class="col-6 col-md-3"><span class="text-muted d-block">Peran</span><strong id="profilInfoRole">-</strong></div>
-                            <div class="col-6 col-md-3"><span class="text-muted d-block">Kelas / Binaan</span><strong id="profilInfoKelas">-</strong></div>
+
+                    <!-- Ringkasan Identitas Akun SSO (Read-only) -->
+                    <div class="soft-panel p-3 mb-3">
+                        <h6 class="fw-bold mb-2" style="color: #0277bd; font-size: 0.86rem;"><i class="fas fa-id-card me-1"></i> Identitas Akun SSO</h6>
+                        <div class="profile-info-grid">
+                            <div class="profile-info-item"><div class="lbl">Nama Lengkap</div><div class="val" id="profInfoNama">-</div></div>
+                            <div class="profile-info-item"><div class="lbl">NIS / Email Login</div><div class="val" id="profInfoUser">-</div></div>
+                            <div class="profile-info-item"><div class="lbl">Peran (Role)</div><div class="val" id="profInfoRole">-</div></div>
+                            <div class="profile-info-item"><div class="lbl">Kelas / Binaan</div><div class="val" id="profInfoKelas">-</div></div>
                         </div>
+                        <div id="profDeviceStatusRow" class="mt-2 small text-muted"></div>
                     </div>
+
                     <div class="row g-3">
                         <div class="col-md-6">
                             <form onsubmit="submitGantiPassword(event)" class="soft-panel p-3 p-md-4 h-100">
@@ -1619,7 +1666,7 @@ Panduan Singkat Aktivasi:
                             <div class="soft-panel p-3 p-md-4 h-100 text-center d-flex flex-column justify-content-center">
                                 <h6 class="mb-3 fw-bold" style="color: #0277bd; font-size: 0.9rem;"><i class="fas fa-shield-alt text-success me-1"></i> Keamanan Perangkat</h6>
                                 <i class="fas fa-mobile-alt fa-3x mb-3 opacity-50" style="color: #0284c7;"></i>
-                                <p class="small text-muted mb-4">Agar Anda tidak perlu login berulang kali dan data sesi tidak dihapus otomatis oleh browser HP Anda (terutama iPhone/iOS Safari), silakan <b>Instal Aplikasi ini ke Layar Utama</b>.</p>
+                                <p class="small text-muted mb-4">Agar sesi login tetap tersimpan rapi di HP Anda dan tidak perlu login ulang tiap pagi (terutama iPhone/iOS Safari), silakan <b>Instal Aplikasi ini ke Layar Utama</b>.</p>
                                 <button class="btn btn-dark w-100 py-2 mt-auto" onclick="showIphoneGuide()"><i class="fas fa-download me-1"></i> Cara Instal Aplikasi</button>
                             </div>
                         </div>
@@ -1666,14 +1713,12 @@ Panduan Singkat Aktivasi:
                             <div class="soft-panel p-3 mb-3" style="border-color: #fecaca !important; background: #fff7f7;">
                                 <h6 class="text-danger fw-bold mb-2" style="font-size: 0.88rem;"><i class="fas fa-calendar-times me-1"></i> Mode &amp; Kalender Libur</h6>
 
-                                <!-- Mode Global Semua Kelas -->
                                 <label class="small fw-semibold text-secondary mb-1 d-block">Mode Global (Semua Kelas)</label>
                                 <select id="set_appStatus" class="form-select form-select-sm mb-2 status-select-on" onchange="updateModeStatusStyles()">
                                     <option value="Aktif">Aplikasi Aktif (ON)</option>
                                     <option value="Libur">Aplikasi Libur (OFF Semua)</option>
                                 </select>
 
-                                <!-- Mode Khusus Per Kelas Angkatan -->
                                 <label class="small fw-semibold text-secondary mb-1 mt-1 d-block">Mode Per Angkatan (Aktif jika Global ON)</label>
                                 <div class="row g-2 mb-2">
                                     <div class="col-4">
@@ -1735,7 +1780,7 @@ Panduan Singkat Aktivasi:
 
                             <div class="soft-panel p-3" id="sectionApiWA">
                                 <h6 class="fw-bold mb-2" style="color: #0277bd; font-size: 0.88rem;"><i class="fab fa-whatsapp me-1 text-success"></i> API WhatsApp (Per Kelas)</h6>
-                                <p class="small text-muted mb-2" style="font-size: 0.74rem;">Tersimpan aman di tabel <code>sipena_secrets</code> (khusus Super Admin &amp; cron). Bisa diisi ganda dipisah koma (API1, API2).</p>
+                                <p class="small text-muted mb-2" style="font-size: 0.74rem;">Tersimpan aman di tabel <code>sipena_secrets</code> (khusus Super Admin &amp; Edge Function/cron). Bisa diisi ganda dipisah koma (API1, API2).</p>
 
                                 <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 10</label><input type="text" id="set_waApiKey10" class="form-control form-control-sm" placeholder="Kosongkan jika sama"></div>
                                 <div class="mb-2"><label class="small fw-semibold text-muted mb-1">API Key Kelas 11</label><input type="text" id="set_waApiKey11" class="form-control form-control-sm" placeholder="Kosongkan jika sama"></div>
@@ -1762,7 +1807,7 @@ Panduan Singkat Aktivasi:
                                     <label class="small fw-semibold text-success mb-0">Pesan (Tepat Waktu)</label>
                                     <div class="form-check form-switch m-0">
                                         <input class="form-check-input" type="checkbox" id="set_toggleHadir" onchange="document.getElementById('lblToggleHadir').innerText = this.checked ? 'ON' : 'OFF'">
-                                        <label class="form-check-label small fw-bold text-muted" id="lblToggleHadir" for="set_toggleHadir">ON</label>
+                                        <label class="form-check-label small fw-bold text-muted" id="lblToggleHadir" for="set_toggleHadir">OFF</label>
                                     </div>
                                 </div>
                                 <textarea id="set_msgHadir" class="form-control form-control-sm mb-3" rows="2" placeholder="Isi pesan saat siswa hadir tepat waktu..."></textarea>
@@ -1785,24 +1830,24 @@ Panduan Singkat Aktivasi:
                     </div>
                 </div>
 
-                <!-- HALAMAN KELOLA PENGGUNA (TERHUBUNG KE MASTER TERPUSAT) -->
+                <!-- HALAMAN KELOLA PENGGUNA (Fokus Operasional Reset Perangkat + Opsi Cadangan Super Admin) -->
                 <div id="pageKelolaAkun" class="card card-custom p-3 p-md-4 mb-4 hidden">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom" style="border-color: #e2effa !important;">
-                        <h4 class="section-title">Kelola Pengguna</h4>
+                        <h4 class="section-title">Kelola Pengguna &amp; Kunci Perangkat</h4>
                         <a href="../portal/" class="btn btn-outline-primary btn-sm js-portal-link">
                             <i class="fas fa-database me-1"></i> Kelola Penuh di Portal Pusat Data
                         </a>
                     </div>
 
                     <div id="kelolaSsoNotice" class="alert alert-info py-2 px-3 small mb-3 hidden">
-                        <i class="fas fa-link me-1"></i> Master siswa, kelas, akun, &amp; role kini terpusat di <strong>Portal SSO</strong>. Menu di bawah ini tetap tersedia untuk <strong>Daftar Akun &amp; Reset Cooldown Perangkat 30 menit</strong> (tab tambah/import khusus cadangan Super Admin).
+                        <i class="fas fa-link me-1"></i> Manajemen akun, siswa, &amp; role utama dipusatkan di <strong>Portal SSO</strong> (<code>core_siswa</code>, <code>core_kelas</code>, <code>core_akun</code>, <code>core_user_roles</code>). Gunakan halaman ini terutama untuk memantau daftar siswa &amp; menekan tombol <strong><i class="fas fa-unlink"></i> Reset Perangkat</strong> saat siswa berganti HP dalam masa kunci 30 menit.
                     </div>
 
                     <ul class="nav nav-tabs mb-3" id="akunTab" role="tablist">
-                        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabDaftar" onclick="loadDaftarPengguna()"><i class="fas fa-list me-1"></i> Daftar Akun</button></li>
-                        <li class="nav-item" id="tabNavTambahSiswa" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTambahSiswa"><i class="fas fa-user-plus me-1"></i> Siswa Baru (Cadangan)</button></li>
-                        <li class="nav-item" id="tabNavTambahGuru" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTambahGuru" onclick="toggleGuruKelasField()"><i class="fas fa-user-tie me-1"></i> Staff / Wali / Admin</button></li>
-                        <li class="nav-item" id="tabNavImport" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabImport"><i class="fas fa-file-excel me-1"></i> Import Excel</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabDaftar" onclick="loadDaftarPengguna()"><i class="fas fa-list me-1"></i> Daftar &amp; Reset Perangkat</button></li>
+                        <li class="nav-item" role="presentation" id="tabNavTambahSiswa"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTambahSiswa"><i class="fas fa-user-plus me-1"></i> Siswa Baru (Cadangan)</button></li>
+                        <li class="nav-item" role="presentation" id="tabNavTambahGuru"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTambahGuru" onclick="toggleGuruKelasField()"><i class="fas fa-user-tie me-1"></i> Staff / Wali (Cadangan)</button></li>
+                        <li class="nav-item" role="presentation" id="tabNavImport"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabImport"><i class="fas fa-file-excel me-1"></i> Import Excel (Cadangan)</button></li>
                     </ul>
 
                     <div class="tab-content" id="akunTabContent">
@@ -2044,24 +2089,34 @@ Panduan Singkat Aktivasi:
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // =====================================================================
-        // KONFIGURASI SSO BERSAMA & SUPABASE TERPUSAT
+        // KONFIGURASI SSO BERSAMA, SUPABASE TERPUSAT & ANTI TITIP ABSEN
         // (Wajib identik storageKey-nya dengan Portal SSO: 'sman9_sso_auth_token')
         // =====================================================================
         const SMAN9_SSO_STORAGE_KEY = 'sman9_sso_auth_token';
         const PORTAL_CONFIG_STORE_KEY = 'sman9_portal_runtime_config';
+        const LOCAL_DEVICE_ID_KEY = 's_absensi_device_id';
         const LOCAL_COOLDOWN_KEY = 'sipena9_device_cooldown_local';
-        const SIPENA_SETTINGS_CACHE_KEY = 'sipena9_settings_cache_v1';
-        const SIPENA_SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000; // Cache 5 menit di sessionStorage
-        const SECRET_SETTING_KEYS = ['WA_API_KEY_10', 'WA_API_KEY_11', 'WA_API_KEY_12'];
+        const SETTINGS_CACHE_KEY = 'sipena9_settings_cache_v1';
 
-        // State rahasia & kontrol transaksi
-        let inMemoryWaSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
-        let loadedSecretsOk = false;
-        let isSubmittingAbsen = false;
-        let isBooting = false;
-        let isHandlingManualLogin = false;
+        // Konfigurasi Utama SIPENA9
+        const SUPABASE_CONFIG = {
+            URL: "https://fknhtkvucpywesvjmcsp.supabase.co",
+            ANON_KEY: "sb_publishable_PlpoCtMRK1b0cZow7aqWgQ_okHNGUvB",
+            // Path relatif same-origin ke Portal SSO (tampilan sebelum login)
+            PORTAL_URL: "https://kesiswaansman9sby-blip.github.io/portal/",
+            // Domain email internal untuk login NIS siswa (identik dengan Portal SSO)
+            STUDENT_EMAIL_DOMAIN: "siswa.sman9sby.local",
+            // TRUE: saat belum login maupun setelah Logout -> langsung ke tampilan Portal SSO
+            AUTO_REDIRECT_TO_PORTAL: true,
+            // Durasi kunci Anti Titip Absen: 1 Akun 1 HP (menit)
+            DEVICE_COOLDOWN_MINUTES: 30,
+            // Durasi cache ringan sipena_settings di sessionStorage (5 menit, tanpa API Key WA)
+            SETTINGS_CACHE_TTL_MS: 5 * 60 * 1000,
+            // Endpoint Edge Function send-wa yang membaca sipena_secrets secara aman di server
+            WA_EDGE_FUNCTION_URL: "https://fknhtkvucpywesvjmcsp.supabase.co/functions/v1/send-wa"
+        };
 
-        // Adapter penyimpanan aman agar tidak error SecurityError di iframe sandbox
+        // Adapter penyimpanan aman agar tidak error SecurityError pada iframe sandbox
         const memoryStorage = {};
         function safeGetLocal(key) {
             try { return window.localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
@@ -2087,19 +2142,47 @@ Panduan Singkat Aktivasi:
             removeItem: (key) => safeRemoveLocal(key)
         };
 
-        // Konfigurasi produksi SMAN 9 Surabaya (same-origin GitHub Pages)
-        const SUPABASE_CONFIG = {
-            URL: "https://fknhtkvucpywesvjmcsp.supabase.co",
-            ANON_KEY: "sb_publishable_PlpoCtMRK1b0cZow7aqWgQ_okHNGUvB",
-            // WAJIB jalur relatif same-origin atau URL github.io, BUKAN halaman repo github.com!
-            PORTAL_URL: "https://kesiswaansman9sby-blip.github.io/portal/",
-            // Domain email internal untuk login NIS siswa (identik dengan Portal SSO)
-            STUDENT_EMAIL_DOMAIN: "siswa.sman9sby.local",
-            // Ubah ke true bila ingin otomatis redirect ke Portal saat belum login
-            AUTO_REDIRECT_TO_PORTAL: false,
-            // Edge Function "send-wa" agar pengiriman WA siswa/izin membaca sipena_secrets secara aman di server
-            WA_EDGE_FUNCTION_URL: "https://fknhtkvucpywesvjmcsp.supabase.co/functions/v1/send-wa"
-        };
+        // Memastikan URL Portal tidak salah mengarah ke halaman kode repo github.com
+        function getPortalUrl(extraQuery = '') {
+            let base = String(SUPABASE_CONFIG.PORTAL_URL || '../portal/').trim();
+            if (!base || /^https?:\/\/(www\.)?github\.com\//i.test(base)) {
+                base = '../portal/';
+            }
+            if (!extraQuery) return base;
+            const sep = base.includes('?') ? '&' : '?';
+            return base + sep + extraQuery.replace(/^\?/, '');
+        }
+
+        // Mendeteksi apakah halaman dibuka langsung di deployment web (bukan iframe preview editor/file://)
+        function isRealDeployedPage() {
+            try {
+                const proto = window.location.protocol;
+                if (proto !== 'http:' && proto !== 'https:') return false;
+                if (window.self !== window.top) return false;
+                if (!window.location.origin || window.location.origin === 'null') return false;
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Mengarahkan langsung ke tampilan Portal SSO sebelum login (dengan pengaman fallback)
+        function redirectToPortal(extraQuery = '') {
+            const target = getPortalUrl(extraQuery);
+            if (isRealDeployedPage()) {
+                window.location.replace(target);
+                return true;
+            }
+            return false;
+        }
+
+        function hasLocalLoginOverride() {
+            try {
+                return new URLSearchParams(window.location.search).get('local_login') === '1';
+            } catch (e) {
+                return false;
+            }
+        }
 
         function resolveEffectiveSupabaseConfig() {
             const cleanUrl = String(SUPABASE_CONFIG.URL || '').trim();
@@ -2117,7 +2200,7 @@ Panduan Singkat Aktivasi:
                     studentEmailDomain: SUPABASE_CONFIG.STUDENT_EMAIL_DOMAIN || 'siswa.sman9sby.local'
                 };
             }
-            // Fallback otomatis: warisi konfigurasi yang pernah disimpan di Portal SSO same-origin
+            // Fallback otomatis: warisi URL & Anon Key dari Portal SSO same-origin
             try {
                 const rawPortal = safeGetLocal(PORTAL_CONFIG_STORE_KEY);
                 if (rawPortal) {
@@ -2135,13 +2218,11 @@ Panduan Singkat Aktivasi:
             } catch (e) {
                 console.warn('Gagal membaca konfigurasi Portal SSO:', e);
             }
-            return { url: '', anonKey: '', studentEmailDomain: SUPABASE_CONFIG.STUDENT_EMAIL_DOMAIN || 'siswa.sman9sby.local' };
-        }
-
-        function resolvePortalUrl() {
-            const raw = String(SUPABASE_CONFIG.PORTAL_URL || '').trim();
-            if (!raw || /^https?:\/\/github\.com\//i.test(raw)) return '../portal/';
-            return raw;
+            return {
+                url: '',
+                anonKey: '',
+                studentEmailDomain: SUPABASE_CONFIG.STUDENT_EMAIL_DOMAIN || 'siswa.sman9sby.local'
+            };
         }
 
         const EFFECTIVE_CONFIG = resolveEffectiveSupabaseConfig();
@@ -2174,28 +2255,24 @@ Panduan Singkat Aktivasi:
         }
 
         function updatePortalLinks() {
-            const portalUrl = resolvePortalUrl();
+            const portalUrl = getPortalUrl();
             document.querySelectorAll('.js-portal-link').forEach(a => { a.href = portalUrl; });
-            const loginPortalBtn = document.getElementById('btnLoginViaPortal');
-            if (loginPortalBtn) loginPortalBtn.href = portalUrl;
         }
 
-        function showSsoDiag(htmlMessage) {
+        function showSsoDiag(htmlMsg) {
             const box = document.getElementById('ssoDiagBox');
             if (!box) return;
-            box.innerHTML = htmlMessage;
+            if (!htmlMsg) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.innerHTML = htmlMsg;
             box.classList.remove('hidden');
         }
 
-        function hideSsoDiag() {
-            const box = document.getElementById('ssoDiagBox');
-            if (!box) return;
-            box.innerHTML = '';
-            box.classList.add('hidden');
-        }
-
         // =====================================================================
-        // VARIABEL GLOBAL APLIKASI
+        // VARIABEL GLOBAL APLIKASI & GUARD STATUS
         // =====================================================================
         const MAX_GPS_ACCURACY = 35;
         let currentSession = null;
@@ -2204,12 +2281,22 @@ Panduan Singkat Aktivasi:
         let isLocationValid = false;
         let currentDistance = 0;
 
-        // Data simulasi sementara khusus Mode Preview sebelum Supabase terhubung
+        // Guard pencegah panggilan ganda saat boot, login manual, atau klik absen
+        let isBooting = false;
+        let isHandlingManualLogin = false;
+        let isSubmittingAbsen = false;
+        let isRedirectingToPortal = false;
+
+        // Penyimpanan rahasia WA hanya di RAM khusus Super Admin (tidak di sessionStorage)
+        let runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
+        let secretsLoadedSuccessfully = false;
+
+        // Data simulasi sementara untuk Mode Preview sebelum Supabase dihubungkan
         let mockDB_Absensi = [
-            { id: 1, timestamp: '2026-12-23 06:48:12', username: 'siswa1', nama: 'Andi Susanto', kelas: '10A', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Berhasil|Ortu:Skip|Wali:Skip' },
+            { id: 1, timestamp: '2026-12-23 06:48:12', username: 'siswa1', nama: 'Andi Susanto', kelas: '10A', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
             { id: 2, timestamp: '2026-12-24 07:08:40', username: 'siswa1', nama: 'Andi Susanto', kelas: '10A', status: 'Terlambat', lokasi: '-7.2650, 112.7490 (Jarak: 31m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Skip' },
-            { id: 3, timestamp: '2026-12-26 06:51:05', username: 'siswa2', nama: 'Dina Putri', kelas: '11A', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '08122334455', wa_ortu: '08199887766', notif_wa: 'Siswa:Berhasil|Ortu:Skip|Wali:Skip' },
-            { id: 4, timestamp: '2026-12-26 06:45:22', username: 'siswa3', nama: 'Raka Pratama', kelas: '12A', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '08133445566', wa_ortu: '08188776655', notif_wa: 'Siswa:Berhasil|Ortu:Skip|Wali:Skip' }
+            { id: 3, timestamp: '2026-12-26 06:51:05', username: 'siswa2', nama: 'Dina Putri', kelas: '11A', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '08122334455', wa_ortu: '08199887766', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
+            { id: 4, timestamp: '2026-12-26 06:45:22', username: 'siswa3', nama: 'Raka Pratama', kelas: '12A', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '08133445566', wa_ortu: '08188776655', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' }
         ];
 
         let mockDB_Users = [
@@ -2221,6 +2308,7 @@ Panduan Singkat Aktivasi:
             { username: 'siswa3',  password: 'Demo2026!', role: 'siswa',     isSuperAdmin: false, nama: 'Raka Pratama',     kelas: '12A', session_token: '-', nama_walikelas: 'Bpk. Hadi', wa_walikelas: '081667788990',  wa_siswa: '08133445566',  wa_ortu: '08188776655' }
         ];
 
+        // Default pengaturan (WA Hadir Tepat Waktu dimatikan: hanya Terlambat, Izin & Alpa)
         const DEFAULT_CONFIG = {
             APP_LOGO_URL: "",
             ANNOUNCEMENT_TEXT: "Selamat datang di SIPENA9 - Sistem Presensi SMAN 9 Surabaya",
@@ -2296,7 +2384,7 @@ Panduan Singkat Aktivasi:
         }
 
         // =====================================================================
-        // HELPER: KEAMANAN TEKS, TANGGAL WIB, CACHE, FILTER SEMESTER, & WA
+        // HELPER: KEAMANAN TEKS, TANGGAL WIB, SEMESTER, KELAS, WA & PAGINASI
         // =====================================================================
         function escapeHtml(value) {
             return String(value ?? '')
@@ -2317,10 +2405,6 @@ Panduan Singkat Aktivasi:
             return str.startsWith("'") ? str.substring(1) : str;
         }
 
-        function isMissingVal(val) {
-            return val === null || val === undefined || val === 'undefined' || String(val).trim() === '' || String(val).trim() === '-';
-        }
-
         function parseKelasList(kelasStr) {
             if (!kelasStr || kelasStr === '-') return [];
             return String(kelasStr)
@@ -2333,6 +2417,25 @@ Panduan Singkat Aktivasi:
             if (!targetKelas || !Array.isArray(allowedKelasList) || allowedKelasList.length === 0) return false;
             const normTarget = String(targetKelas).trim().toUpperCase();
             return allowedKelasList.some(k => String(k).trim().toUpperCase() === normTarget);
+        }
+
+        function buildKelasOrFilter(kelasList) {
+            return kelasList
+                .map(k => String(k || '').replace(/\\/g, '').replace(/"/g, '').trim())
+                .filter(Boolean)
+                .map(k => `kelas.ilike."${k}"`)
+                .join(',');
+        }
+
+        function parseTimestampToDate(tsStr) {
+            if (!tsStr) return null;
+            const clean = String(tsStr).trim().replace(' ', 'T');
+            if (/[zZ]|[+-]\d{2}:\d{2}$/.test(clean)) {
+                const d = new Date(clean);
+                return Number.isNaN(d.getTime()) ? null : d;
+            }
+            const d = new Date(`${clean}+07:00`);
+            return Number.isNaN(d.getTime()) ? null : d;
         }
 
         function normalizeWaNumber(nomor) {
@@ -2366,7 +2469,72 @@ Panduan Singkat Aktivasi:
             const date = `${parts.year}-${parts.month}-${parts.day}`;
             const time = `${hour}:${parts.minute}`;
             const timestamp = `${date} ${hour}:${parts.minute}:${parts.second}`;
-            return { date, time, timestamp };
+            return {
+                year: Number(parts.year),
+                month: Number(parts.month),
+                day: Number(parts.day),
+                date,
+                time,
+                timestamp
+            };
+        }
+
+        // Menghitung rentang tanggal server-side (termasuk Semester Ganjil Jul-Des & Genap Jan-Jun)
+        function getWaktuRangeFilter(filterWaktuVal) {
+            const now = new Date();
+            const jkt = getJakartaDateParts(now);
+
+            if (filterWaktuVal === 'harian') {
+                return { start: `${jkt.date} 00:00:00`, end: `${jkt.date} 23:59:59`, label: 'Hari Ini' };
+            }
+            if (filterWaktuVal === 'mingguan') {
+                const startDate = new Date(now.getTime() - (6 * 24 * 60 * 60 * 1000));
+                const sJkt = getJakartaDateParts(startDate);
+                return { start: `${sJkt.date} 00:00:00`, end: `${jkt.date} 23:59:59`, label: '7 Hari Terakhir' };
+            }
+            if (filterWaktuVal === 'bulanan') {
+                const ym = jkt.date.substring(0, 7);
+                const lastDay = new Date(Date.UTC(jkt.year, jkt.month, 0)).getUTCDate();
+                return { start: `${ym}-01 00:00:00`, end: `${ym}-${String(lastDay).padStart(2, '0')} 23:59:59`, label: 'Bulan Ini' };
+            }
+            if (filterWaktuVal === 'semester_ini') {
+                if (jkt.month >= 7) {
+                    return {
+                        start: `${jkt.year}-07-01 00:00:00`,
+                        end: `${jkt.year}-12-31 23:59:59`,
+                        label: `Ganjil ${jkt.year}/${jkt.year + 1}`
+                    };
+                }
+                return {
+                    start: `${jkt.year}-01-01 00:00:00`,
+                    end: `${jkt.year}-06-30 23:59:59`,
+                    label: `Genap ${jkt.year - 1}/${jkt.year}`
+                };
+            }
+            if (filterWaktuVal === 'semester_lalu') {
+                if (jkt.month >= 7) {
+                    return {
+                        start: `${jkt.year}-01-01 00:00:00`,
+                        end: `${jkt.year}-06-30 23:59:59`,
+                        label: `Genap ${jkt.year - 1}/${jkt.year}`
+                    };
+                }
+                return {
+                    start: `${jkt.year - 1}-07-01 00:00:00`,
+                    end: `${jkt.year - 1}-12-31 23:59:59`,
+                    label: `Ganjil ${jkt.year - 1}/${jkt.year}`
+                };
+            }
+            return { start: null, end: null, label: 'Semua Waktu' };
+        }
+
+        function updateSemesterFilterLabels() {
+            const semIni = getWaktuRangeFilter('semester_ini');
+            const semLalu = getWaktuRangeFilter('semester_lalu');
+            const optIni = document.getElementById('optSemesterIni');
+            const optLalu = document.getElementById('optSemesterLalu');
+            if (optIni) optIni.innerText = `Semester Ini (${semIni.label})`;
+            if (optLalu) optLalu.innerText = `Semester Lalu (${semLalu.label})`;
         }
 
         function updateAnnouncementDate() {
@@ -2385,80 +2553,6 @@ Panduan Singkat Aktivasi:
             }
         }
 
-        // Cache ringan sipena_settings (WA_API_KEY tidak pernah disimpan di storage browser)
-        function stripSecretKeys(obj) {
-            const clean = { ...(obj || {}) };
-            SECRET_SETTING_KEYS.forEach(k => { delete clean[k]; });
-            return clean;
-        }
-
-        function getCachedSettings() {
-            try {
-                const raw = safeGetSession(SIPENA_SETTINGS_CACHE_KEY);
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                if (!parsed || !parsed.savedAt || !parsed.data) return null;
-                if (Date.now() - parsed.savedAt > SIPENA_SETTINGS_CACHE_TTL_MS) return null;
-                return parsed.data;
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function setCachedSettings(dataObj) {
-            try {
-                safeSetSession(SIPENA_SETTINGS_CACHE_KEY, JSON.stringify({
-                    savedAt: Date.now(),
-                    data: stripSecretKeys(dataObj)
-                }));
-            } catch (e) {}
-        }
-
-        function clearCachedSettings() {
-            safeRemoveSession(SIPENA_SETTINGS_CACHE_KEY);
-        }
-
-        // Rentang tanggal WIB untuk filter rekap langsung di server PostgreSQL
-        function getFilterDateBounds(filterVal) {
-            const todayStr = getJakartaDateParts().date;
-            const [yStr, mStr, dStr] = todayStr.split('-');
-            const year = Number(yStr);
-            const month = Number(mStr);
-            const day = Number(dStr);
-            const pad2 = n => String(n).padStart(2, '0');
-
-            if (filterVal === 'harian') {
-                return { startDate: todayStr, endDate: todayStr };
-            }
-            if (filterVal === 'mingguan') {
-                const d = new Date(Date.UTC(year, month - 1, day));
-                d.setUTCDate(d.getUTCDate() - 6);
-                return {
-                    startDate: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
-                    endDate: todayStr
-                };
-            }
-            if (filterVal === 'bulanan') {
-                const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-                return {
-                    startDate: `${year}-${pad2(month)}-01`,
-                    endDate: `${year}-${pad2(month)}-${pad2(lastDay)}`
-                };
-            }
-            if (filterVal === 'semester_ini') {
-                // Tahun ajaran Indonesia: Ganjil (Jul–Des), Genap (Jan–Jun)
-                return month >= 7
-                    ? { startDate: `${year}-07-01`, endDate: `${year}-12-31` }
-                    : { startDate: `${year}-01-01`, endDate: `${year}-06-30` };
-            }
-            if (filterVal === 'semester_lalu') {
-                return month >= 7
-                    ? { startDate: `${year}-01-01`, endDate: `${year}-06-30` }
-                    : { startDate: `${year - 1}-07-01`, endDate: `${year - 1}-12-31` };
-            }
-            return null;
-        }
-
         function getJenjangFromKelas(kelasStr) {
             const k = String(kelasStr || '').trim().toUpperCase();
             if (k.startsWith('12') || k.startsWith('XII')) return '12';
@@ -2474,9 +2568,12 @@ Panduan Singkat Aktivasi:
 
         function getApiKeyByKelas(kelasStr, config = globalConfig) {
             const cfg = config || DEFAULT_CONFIG;
-            const mainApi = (cfg.WA_API_KEY_10 && cfg.WA_API_KEY_10 !== '-') ? String(cfg.WA_API_KEY_10).trim() : '';
-            const api11 = (cfg.WA_API_KEY_11 && cfg.WA_API_KEY_11 !== '-') ? String(cfg.WA_API_KEY_11).trim() : mainApi;
-            const api12 = (cfg.WA_API_KEY_12 && cfg.WA_API_KEY_12 !== '-') ? String(cfg.WA_API_KEY_12).trim() : mainApi;
+            const mainRaw = runtimeSecrets.WA_API_KEY_10 || cfg.WA_API_KEY_10 || '';
+            const api11Raw = runtimeSecrets.WA_API_KEY_11 || cfg.WA_API_KEY_11 || '';
+            const api12Raw = runtimeSecrets.WA_API_KEY_12 || cfg.WA_API_KEY_12 || '';
+            const mainApi = (mainRaw && mainRaw !== '-') ? String(mainRaw).trim() : '';
+            const api11 = (api11Raw && api11Raw !== '-') ? String(api11Raw).trim() : mainApi;
+            const api12 = (api12Raw && api12Raw !== '-') ? String(api12Raw).trim() : mainApi;
             if (!kelasStr) return mainApi;
             const jenjang = getJenjangFromKelas(kelasStr);
             if (jenjang === '12') return api12;
@@ -2522,25 +2619,286 @@ Panduan Singkat Aktivasi:
             return allRows;
         }
 
-        // Cooldown perangkat lokal 30 menit (anti titip absen)
-        function checkLocalDeviceCooldown(nis) {
+        // =====================================================================
+        // CACHE RINGAN sipena_settings DI sessionStorage (TTL 5 MENIT, TANPA API KEY)
+        // =====================================================================
+        function getCachedSettings() {
             try {
-                const raw = safeGetLocal(LOCAL_COOLDOWN_KEY);
-                if (!raw) return { ok: true };
-                const rec = JSON.parse(raw);
-                if (rec && rec.username && rec.username !== nis && rec.expires_at > Date.now()) {
-                    return { ok: false, message: 'Akun terdeteksi bukan milik Anda (perangkat sedang dalam jeda keamanan 30 menit).' };
+                const raw = safeGetSession(SETTINGS_CACHE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.data || !parsed.ts) return null;
+                if ((Date.now() - parsed.ts) > SUPABASE_CONFIG.SETTINGS_CACHE_TTL_MS) {
+                    safeRemoveSession(SETTINGS_CACHE_KEY);
+                    return null;
                 }
-            } catch (e) {}
-            return { ok: true };
+                return parsed.data;
+            } catch (e) {
+                return null;
+            }
         }
 
-        function setLocalDeviceCooldown(nis, deviceId) {
+        function setCachedSettings(settingsObj) {
+            try {
+                const safeCopy = { ...settingsObj };
+                delete safeCopy.WA_API_KEY_10;
+                delete safeCopy.WA_API_KEY_11;
+                delete safeCopy.WA_API_KEY_12;
+                safeSetSession(SETTINGS_CACHE_KEY, JSON.stringify({
+                    ts: Date.now(),
+                    data: safeCopy
+                }));
+            } catch (e) {
+                // Abaikan bila quota penyimpanan penuh
+            }
+        }
+
+        function clearSettingsCache() {
+            safeRemoveSession(SETTINGS_CACHE_KEY);
+        }
+
+        // =====================================================================
+        // FITUR ANTI TITIP ABSEN: 1 AKUN 1 HP (KUNCI PERANGKAT 30 MENIT)
+        // - Tidak ikut terhapus saat Logout (mencegah siswa lain login di HP sama).
+        // - Mengecek kunci lokal (localStorage) + kunci server (sipena_device_cooldowns).
+        // - Berlaku saat masuk dari Portal SSO, login manual, maupun submit absen/izin.
+        // =====================================================================
+        function getLocalDeviceId() {
+            let localId = safeGetLocal(LOCAL_DEVICE_ID_KEY);
+            if (!localId) {
+                localId = 'dev-' + Math.random().toString(36).substring(2, 11) + '-' + Date.now();
+                safeSetLocal(LOCAL_DEVICE_ID_KEY, localId);
+            }
+            return localId;
+        }
+
+        function getCooldownMs() {
+            const mins = Number(SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES);
+            return (Number.isFinite(mins) && mins > 0 ? mins : 30) * 60 * 1000;
+        }
+
+        function readLocalDeviceCooldown() {
+            try {
+                const raw = safeGetLocal(LOCAL_COOLDOWN_KEY);
+                if (!raw) return null;
+                const rec = JSON.parse(raw);
+                if (!rec || !rec.username || !rec.expires_at) return null;
+                return rec;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function saveLocalDeviceCooldown(username, deviceId, expiresAtMs) {
             safeSetLocal(LOCAL_COOLDOWN_KEY, JSON.stringify({
-                device_id: deviceId,
-                username: nis,
-                expires_at: Date.now() + 30 * 60 * 1000
+                device_id: String(deviceId || getLocalDeviceId()),
+                username: String(username || '').trim(),
+                expires_at: Number(expiresAtMs)
             }));
+        }
+
+        function formatRemainingMinutes(expiresAtMs) {
+            const diffMs = Math.max(0, Number(expiresAtMs) - Date.now());
+            return Math.max(1, Math.ceil(diffMs / 60000));
+        }
+
+        function checkLocalDeviceCooldownOnly(nis) {
+            const cleanNis = String(nis || '').trim();
+            if (!cleanNis) return { ok: true };
+            const rec = readLocalDeviceCooldown();
+            if (rec && rec.username && rec.username !== cleanNis && Number(rec.expires_at) > Date.now()) {
+                const mins = formatRemainingMinutes(rec.expires_at);
+                return {
+                    ok: false,
+                    code: 'device_locked_local',
+                    remainingMinutes: mins,
+                    message: `Perangkat HP ini masih terikat ke akun siswa lain selama ${mins} menit lagi. Demi mencegah titip absen, 1 HP hanya boleh digunakan 1 akun siswa dalam kurun waktu ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit.`
+                };
+            }
+            return { ok: true, rec };
+        }
+
+        // Pemeriksaan menyeluruh 1 Akun 1 HP (lokal + server sipena_device_cooldowns)
+        async function verifyAndLockStudentDevice(nis, deviceId, { refreshExpiry = false } = {}) {
+            const cleanNis = String(nis || '').trim();
+            const cleanDev = String(deviceId || getLocalDeviceId()).trim();
+            if (!cleanNis) return { ok: true };
+
+            // 1. Cek kunci lokal browser terlebih dahulu (tetap aktif walau sudah Logout)
+            const localCheck = checkLocalDeviceCooldownOnly(cleanNis);
+            if (!localCheck.ok) {
+                return localCheck;
+            }
+
+            let targetExpiresMs = Date.now() + getCooldownMs();
+            const localRec = localCheck.rec;
+            if (!refreshExpiry && localRec && localRec.username === cleanNis && Number(localRec.expires_at) > Date.now()) {
+                targetExpiresMs = Number(localRec.expires_at);
+            }
+
+            if (isLiveSupabase()) {
+                try {
+                    const nowIso = new Date().toISOString();
+
+                    // 2. Cek apakah HP ini terkunci ke akun siswa LAIN di server
+                    const { data: devRow, error: devErr } = await supabaseClient
+                        .from('sipena_device_cooldowns')
+                        .select('device_id, username, expires_at')
+                        .eq('device_id', cleanDev)
+                        .maybeSingle();
+
+                    if (!devErr && devRow && devRow.username && String(devRow.username).trim() !== cleanNis) {
+                        const expMs = new Date(devRow.expires_at).getTime();
+                        if (!Number.isNaN(expMs) && expMs > Date.now()) {
+                            // Sinkronkan juga ke lokal agar tidak bisa diakali
+                            saveLocalDeviceCooldown(devRow.username, cleanDev, expMs);
+                            const mins = formatRemainingMinutes(expMs);
+                            return {
+                                ok: false,
+                                code: 'device_locked_server',
+                                remainingMinutes: mins,
+                                message: `Perangkat HP ini masih terikat ke akun siswa lain selama ${mins} menit lagi. Demi mencegah titip absen, silakan gunakan perangkat masing-masing.`
+                            };
+                        }
+                    }
+
+                    // 3. Cek apakah AKUN siswa ini sedang terkunci di HP LAIN di server (1 Akun 1 HP)
+                    const { data: userRows, error: userErr } = await supabaseClient
+                        .from('sipena_device_cooldowns')
+                        .select('device_id, username, expires_at')
+                        .eq('username', cleanNis)
+                        .gt('expires_at', nowIso);
+
+                    if (!userErr && Array.isArray(userRows)) {
+                        const otherActive = userRows.find(r =>
+                            String(r.device_id || '').trim() !== cleanDev &&
+                            new Date(r.expires_at).getTime() > Date.now()
+                        );
+                        if (otherActive) {
+                            const expMs = new Date(otherActive.expires_at).getTime();
+                            const mins = formatRemainingMinutes(expMs);
+                            return {
+                                ok: false,
+                                code: 'account_locked_other_device',
+                                remainingMinutes: mins,
+                                message: `Akun Anda sedang aktif di perangkat HP lain selama ${mins} menit lagi. Hubungi Admin/Staff TU untuk Reset Perangkat jika Anda baru berganti HP.`
+                            };
+                        }
+
+                        // Bila tidak sedang refresh dan sudah ada kunci aktif di HP yang sama, pertahankan sisa waktunya
+                        const sameActive = userRows.find(r => String(r.device_id || '').trim() === cleanDev);
+                        if (!refreshExpiry && sameActive) {
+                            const serverExpMs = new Date(sameActive.expires_at).getTime();
+                            if (!Number.isNaN(serverExpMs) && serverExpMs > Date.now()) {
+                                targetExpiresMs = serverExpMs;
+                            }
+                        }
+                    }
+
+                    // 4. Simpan / perbarui kunci perangkat di lokal & server
+                    saveLocalDeviceCooldown(cleanNis, cleanDev, targetExpiresMs);
+                    const needServerUpsert = refreshExpiry || !localRec || localRec.username !== cleanNis || Number(localRec.expires_at) <= Date.now();
+                    if (needServerUpsert) {
+                        await supabaseClient
+                            .from('sipena_device_cooldowns')
+                            .upsert(
+                                { device_id: cleanDev, username: cleanNis, expires_at: new Date(targetExpiresMs).toISOString() },
+                                { onConflict: 'device_id' }
+                            );
+                    }
+                } catch (e) {
+                    // Fail-safe: bila koneksi/RLS server bermasalah, kunci lokal tetap dipertahankan
+                    console.warn('Sinkron cek perangkat server dilewati:', e);
+                    saveLocalDeviceCooldown(cleanNis, cleanDev, targetExpiresMs);
+                }
+            } else {
+                saveLocalDeviceCooldown(cleanNis, cleanDev, targetExpiresMs);
+            }
+
+            return { ok: true, expiresAt: targetExpiresMs };
+        }
+
+        function updateDeviceLockDisplay() {
+            const banner = document.getElementById('siswaDeviceLockBadge');
+            const textEl = document.getElementById('siswaDeviceLockText');
+            const profRow = document.getElementById('profDeviceStatusRow');
+
+            if (!currentUser || currentUser.role !== 'siswa') {
+                if (banner) banner.classList.add('hidden');
+                if (profRow) {
+                    profRow.innerHTML = `<i class="fas fa-shield-alt text-primary me-1"></i> Sesi SSO aktif di perangkat ini (${escapeHtml(getLocalDeviceId().slice(0, 14))}...).`;
+                }
+                return;
+            }
+
+            const rec = readLocalDeviceCooldown();
+            const isLockedHere = rec && rec.username === currentUser.username && Number(rec.expires_at) > Date.now();
+            const mins = isLockedHere ? formatRemainingMinutes(rec.expires_at) : SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES;
+            const infoMsg = isLockedHere
+                ? `Anti Titip Absen Aktif: HP ini terikat ke akun Anda selama ±${mins} menit lagi (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).`
+                : `Anti Titip Absen Aktif: 1 akun 1 HP dalam kurun waktu ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit.`;
+
+            if (banner) banner.classList.remove('hidden');
+            if (textEl) textEl.innerText = infoMsg;
+            if (profRow) {
+                profRow.innerHTML = `<i class="fas fa-lock text-success me-1"></i> <strong>${escapeHtml(infoMsg)}</strong>`;
+            }
+        }
+
+        // Menolak akses siswa yang melanggar 1 akun 1 HP, logout sesi SSO, lalu kembalikan ke Portal
+        async function rejectDeviceAndReturnToPortal(reasonMsg) {
+            await Swal.fire({
+                icon: 'error',
+                title: 'Akses Ditolak (Anti Titip Absen)',
+                text: reasonMsg,
+                confirmButtonText: 'Kembali ke Portal SSO',
+                confirmButtonColor: '#dc2626',
+                allowOutsideClick: false
+            });
+            await performSsoSignOutAndRedirect('blocked=device');
+        }
+
+        // Membersihkan sesi login SSO namun TETAP mempertahankan device ID & kunci 30 menit
+        async function performSsoSignOutAndRedirect(portalQuery = '') {
+            isRedirectingToPortal = true;
+            clearSettingsCache();
+            safeRemoveSession('authUser');
+            userLocation = '';
+            isLocationValid = false;
+            currentDistance = 0;
+            allAbsensiData = [];
+            currentFilteredData = [];
+            selectedAbsensiIds.clear();
+            runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
+            secretsLoadedSuccessfully = false;
+            closeMobileSidebar();
+
+            if (isLiveSupabase()) {
+                try {
+                    await supabaseClient.auth.signOut();
+                } catch (e) {
+                    console.warn('signOut warning:', e);
+                } finally {
+                    // Pastikan token SSO benar-benar bersih tanpa menyentuh kunci perangkat!
+                    safeRemoveLocal(SMAN9_SSO_STORAGE_KEY);
+                }
+            }
+
+            currentSession = null;
+            currentUser = null;
+
+            if (isLiveSupabase() && SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL && !hasLocalLoginOverride()) {
+                if (redirectToPortal(portalQuery)) return;
+            }
+
+            isRedirectingToPortal = false;
+            showLoginView();
+            if (isLiveSupabase()) {
+                showSsoDiag(
+                    `<strong><i class="fas fa-info-circle me-1"></i> Telah Logout dari SIPENA9</strong><br>` +
+                    `Pada alamat GitHub Pages aktif, halaman ini otomatis mengarah ke <strong>tampilan Portal SSO sebelum login</strong> (<code>${escapeHtml(getPortalUrl())}</code>). Klik tombol <strong>Kembali ke Portal SSO</strong> di atas untuk membuka Portal.`
+                );
+            }
         }
 
         // Membangun objek currentUser SIPENA9 dari konteks RPC terpusat
@@ -2589,7 +2947,7 @@ Panduan Singkat Aktivasi:
             const uniqueWaliScopes = [...new Set(waliScopes)];
 
             const deviceId = getLocalDeviceId();
-            let userObj = {
+            const userObj = {
                 id: akun?.id || session.user.id,
                 email: akun?.email || session.user.email || '',
                 username: akun?.nis || akun?.username || akun?.email || session.user.email || '',
@@ -2756,8 +3114,8 @@ Panduan Singkat Aktivasi:
             }
         }
 
-        // Pengiriman pesan WA aman melalui Edge Function send-wa (keepalive: true)
-        async function sendWhatsAppText(nomor, pesan, apiKeysString, kelasStr = '') {
+        // Pengiriman pesan WA aman melalui Edge Function send-wa (API Key tetap di server sipena_secrets)
+        async function sendWhatsAppText(nomor, pesan, apiKeysString, kelasStr = '', { keepalive = false } = {}) {
             const finalNomor = normalizeWaNumber(nomor);
             if (!finalNomor) return 'Skip';
 
@@ -2768,7 +3126,7 @@ Panduan Singkat Aktivasi:
                     const jenjang = getJenjangFromKelas(kelasStr);
                     const response = await fetch(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL, {
                         method: 'POST',
-                        keepalive: true,
+                        keepalive: Boolean(keepalive),
                         headers: {
                             'Content-Type': 'application/json',
                             'Authorization': `Bearer ${jwt}`
@@ -2795,6 +3153,7 @@ Panduan Singkat Aktivasi:
             try {
                 const response = await fetch('https://api.moonwa.id/api/send-message', {
                     method: 'POST',
+                    keepalive: Boolean(keepalive),
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         api_key: selectedApiKey,
@@ -2808,6 +3167,37 @@ Panduan Singkat Aktivasi:
                 console.error('sendWhatsAppText error:', e);
                 return 'Gagal';
             }
+        }
+
+        // Pengiriman WA non-blocking di latar belakang setelah absen/izin tersimpan di database
+        function dispatchWaJobsInBackground(rowId, waJobs) {
+            if (!Array.isArray(waJobs) || waJobs.length === 0) return;
+
+            Promise.resolve().then(async () => {
+                const results = { Siswa: 'Skip', Ortu: 'Skip', Wali: 'Skip' };
+                let anySent = false;
+
+                await Promise.all(
+                    waJobs.map(async (job) => {
+                        const st = await sendWhatsAppText(job.nomor, job.message, job.apiKey, job.kelas, { keepalive: true });
+                        results[job.slot] = st;
+                        if (st !== 'Skip') anySent = true;
+                    })
+                );
+
+                // Perbarui status notif_wa bila diizinkan RLS (aman bila siswa tidak memiliki izin UPDATE)
+                if (rowId && anySent && isLiveSupabase()) {
+                    const finalNotif = `Siswa:${results.Siswa}|Ortu:${results.Ortu}|Wali:${results.Wali}`;
+                    try {
+                        await supabaseClient
+                            .from('sipena_absensi')
+                            .update({ notif_wa: finalNotif })
+                            .eq('id', rowId);
+                    } catch (e) {
+                        // Biarkan saja; presensi siswa tetap sudah tersimpan aman
+                    }
+                }
+            });
         }
 
         async function testAPIWhatsApp(nomor, apiKey, jenjang = '10') {
@@ -2848,7 +3238,7 @@ Panduan Singkat Aktivasi:
             } catch (e) {
                 return {
                     success: false,
-                    message: `Gagal terhubung ke server WhatsApp dari browser (${e.message || e}). Pastikan Edge Function "send-wa" sudah aktif & CORS cocok dengan domain GitHub Pages Anda.`
+                    message: `Gagal terhubung ke server WhatsApp dari browser (${e.message || e}). Pastikan Edge Function "send-wa" sudah aktif.`
                 };
             }
         }
@@ -2856,38 +3246,12 @@ Panduan Singkat Aktivasi:
         // =====================================================================
         // LAPISAN API SUPABASE TERPUSAT (`sipena_*`, `v_siswa_sipena`, `core_*`)
         // =====================================================================
-        async function ensureSuperAdminSecretsLoaded(forceRefresh = false) {
-            if (!currentUser?.isSuperAdmin || !isLiveSupabase()) return inMemoryWaSecrets;
-            if (loadedSecretsOk && !forceRefresh) return inMemoryWaSecrets;
-            try {
-                const { data: secData, error: secErr } = await supabaseClient
-                    .from('sipena_secrets')
-                    .select('kunci, nilai')
-                    .in('kunci', SECRET_SETTING_KEYS);
-                if (!secErr && secData) {
-                    const nextSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
-                    secData.forEach(row => {
-                        nextSecrets[row.kunci] = stripLeadingQuote(row.nilai);
-                    });
-                    inMemoryWaSecrets = nextSecrets;
-                    loadedSecretsOk = true;
-                    globalConfig = { ...globalConfig, ...inMemoryWaSecrets };
-                    const wa10 = document.getElementById('set_waApiKey10'); if (wa10) wa10.value = (inMemoryWaSecrets.WA_API_KEY_10 === '-') ? '' : (inMemoryWaSecrets.WA_API_KEY_10 || '');
-                    const wa11 = document.getElementById('set_waApiKey11'); if (wa11) wa11.value = (inMemoryWaSecrets.WA_API_KEY_11 === '-') ? '' : (inMemoryWaSecrets.WA_API_KEY_11 || '');
-                    const wa12 = document.getElementById('set_waApiKey12'); if (wa12) wa12.value = (inMemoryWaSecrets.WA_API_KEY_12 === '-') ? '' : (inMemoryWaSecrets.WA_API_KEY_12 || '');
-                }
-            } catch (e) {
-                console.warn('Gagal memuat sipena_secrets:', e);
-            }
-            return inMemoryWaSecrets;
-        }
-
-        async function apiGetSemuaPengaturan(forceRefresh = false) {
+        async function apiGetSemuaPengaturan({ forceRefresh = false } = {}) {
             try {
                 if (!forceRefresh) {
                     const cached = getCachedSettings();
                     if (cached) {
-                        return { ...DEFAULT_CONFIG, ...cached, ...(loadedSecretsOk ? inMemoryWaSecrets : {}) };
+                        return { ...DEFAULT_CONFIG, ...cached };
                     }
                 }
                 const { data, error } = await supabaseClient.from('sipena_settings').select('kunci, nilai');
@@ -2896,25 +3260,57 @@ Panduan Singkat Aktivasi:
                 (data || []).forEach(row => {
                     config[row.kunci] = stripLeadingQuote(row.nilai);
                 });
-                const mergedNonSecret = { ...stripSecretKeys(DEFAULT_CONFIG), ...stripSecretKeys(config) };
-                setCachedSettings(mergedNonSecret);
-                return {
-                    ...mergedNonSecret,
-                    ...(loadedSecretsOk ? inMemoryWaSecrets : { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' })
-                };
+                const merged = { ...DEFAULT_CONFIG, ...config };
+                setCachedSettings(merged);
+                return merged;
             } catch (e) {
                 console.error('apiGetSemuaPengaturan error:', e);
                 return { ...DEFAULT_CONFIG };
             }
         }
 
-        async function apiSimpanSemuaPengaturan(configData, saveSecrets = false) {
+        // Rahasia WA_API_KEY hanya dimuat ke RAM khusus Super Admin saat membuka Pengaturan / Broadcast / Dispensasi
+        async function ensureSecretsLoaded() {
+            if (!isLiveSupabase() || !currentUser?.isSuperAdmin) return false;
+            if (secretsLoadedSuccessfully) return true;
             try {
+                const { data: secData, error: secErr } = await supabaseClient
+                    .from('sipena_secrets')
+                    .select('kunci, nilai');
+                if (secErr) throw secErr;
+                const nextSec = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
+                (secData || []).forEach(row => {
+                    const cleanVal = stripLeadingQuote(row.nilai).trim();
+                    nextSec[row.kunci] = cleanVal === '-' ? '' : cleanVal;
+                });
+                runtimeSecrets = nextSec;
+                secretsLoadedSuccessfully = true;
+                globalConfig.WA_API_KEY_10 = nextSec.WA_API_KEY_10;
+                globalConfig.WA_API_KEY_11 = nextSec.WA_API_KEY_11;
+                globalConfig.WA_API_KEY_12 = nextSec.WA_API_KEY_12;
+                applySecretsToForm();
+                return true;
+            } catch (e) {
+                console.warn('Gagal memuat sipena_secrets:', e);
+                secretsLoadedSuccessfully = false;
+                return false;
+            }
+        }
+
+        function applySecretsToForm() {
+            const wa10 = document.getElementById('set_waApiKey10'); if (wa10) wa10.value = runtimeSecrets.WA_API_KEY_10 || '';
+            const wa11 = document.getElementById('set_waApiKey11'); if (wa11) wa11.value = runtimeSecrets.WA_API_KEY_11 || '';
+            const wa12 = document.getElementById('set_waApiKey12'); if (wa12) wa12.value = runtimeSecrets.WA_API_KEY_12 || '';
+        }
+
+        async function apiSimpanSemuaPengaturan(configData) {
+            try {
+                const secretKeys = ['WA_API_KEY_10', 'WA_API_KEY_11', 'WA_API_KEY_12'];
                 const settingRows = [];
                 const secretRows = [];
 
                 Object.keys(configData).forEach(key => {
-                    if (SECRET_SETTING_KEYS.includes(key)) {
+                    if (secretKeys.includes(key)) {
                         secretRows.push({ kunci: key, nilai: String(configData[key] ?? '-') || '-' });
                     } else {
                         settingRows.push({ kunci: key, nilai: String(configData[key] ?? '') });
@@ -2926,32 +3322,37 @@ Panduan Singkat Aktivasi:
                     .upsert(settingRows, { onConflict: 'kunci' });
                 if (error) throw error;
 
-                setCachedSettings(stripSecretKeys(configData));
-
-                if (currentUser?.isSuperAdmin && saveSecrets && secretRows.length > 0) {
+                // Hanya perbarui sipena_secrets bila Super Admin & secrets sudah dimuat agar key tidak tertimpa '-'
+                if (currentUser?.isSuperAdmin && secretsLoadedSuccessfully && secretRows.length > 0) {
                     const { error: secErr } = await supabaseClient
                         .from('sipena_secrets')
                         .upsert(secretRows, { onConflict: 'kunci' });
                     if (secErr) throw secErr;
-                    secretRows.forEach(r => { inMemoryWaSecrets[r.kunci] = r.nilai; });
-                    loadedSecretsOk = true;
+                    runtimeSecrets = {
+                        WA_API_KEY_10: configData.WA_API_KEY_10 === '-' ? '' : (configData.WA_API_KEY_10 || ''),
+                        WA_API_KEY_11: configData.WA_API_KEY_11 === '-' ? '' : (configData.WA_API_KEY_11 || ''),
+                        WA_API_KEY_12: configData.WA_API_KEY_12 === '-' ? '' : (configData.WA_API_KEY_12 || '')
+                    };
                 }
+
+                clearSettingsCache();
+                setCachedSettings(configData);
                 return { success: true, message: 'Pengaturan berhasil diperbarui!' };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
             }
         }
 
-        // Menggabungkan siswa (v_siswa_sipena) + akun staff/walikelas/admin (khusus Super Admin)
+        // Menggabungkan data siswa (v_siswa_sipena) + akun staff/walikelas/admin (khusus Super Admin)
         async function apiGetSemuaPengguna() {
             try {
                 const siswaRows = await fetchAllRows('v_siswa_sipena', q => q.order('username', { ascending: true }));
                 const combined = siswaRows.map(s => ({
                     id: null,
                     username: s.username,
-                    akun_username: '',
+                    akun_username: null,
                     email: '',
-                    nip: '',
+                    nip: null,
                     nis: s.username,
                     jabatan: '',
                     role: 'siswa',
@@ -2967,7 +3368,7 @@ Panduan Singkat Aktivasi:
 
                 if (currentUser?.isSuperAdmin) {
                     const [akunRows, roleRows] = await Promise.all([
-                        fetchAllRows('core_akun', q => q.order('nama', { ascending: true })),
+                        fetchAllRows('core_akun', q => q.order('nama', { ascending: true }), 'id, email, username, nama, nip, nis, no_wa, jabatan, is_active'),
                         fetchAllRows('core_user_roles', q => q.in('app_code', ['all', 'sipena9']).eq('is_active', true))
                     ]);
 
@@ -2996,10 +3397,10 @@ Panduan Singkat Aktivasi:
                         combined.push({
                             id: a.id,
                             username: a.email || a.username || a.id,
-                            akun_username: a.username || '',
+                            akun_username: a.username || null,
                             email: a.email || '',
-                            nip: a.nip || '',
-                            nis: a.nis || '',
+                            nip: a.nip || null,
+                            nis: a.nis || null,
                             jabatan: a.jabatan || '',
                             role,
                             nama: a.nama || a.email || '-',
@@ -3074,15 +3475,14 @@ Panduan Singkat Aktivasi:
                     const { error } = await supabaseClient.from('core_siswa').delete().eq('nis', String(username));
                     if (error) throw error;
                     return { success: true, message: `Data siswa ${username} berhasil dihapus dari core_siswa!` };
-                } else {
-                    const { error } = await supabaseClient
-                        .from('core_user_roles')
-                        .delete()
-                        .eq('user_id', target.id)
-                        .eq('app_code', 'sipena9');
-                    if (error) throw error;
-                    return { success: true, message: `Akses SIPENA9 untuk ${target.nama} berhasil dicabut!` };
                 }
+                const { error } = await supabaseClient
+                    .from('core_user_roles')
+                    .delete()
+                    .eq('user_id', target.id)
+                    .eq('app_code', 'sipena9');
+                if (error) throw error;
+                return { success: true, message: `Akses SIPENA9 untuk ${target.nama} berhasil dicabut!` };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
             }
@@ -3178,7 +3578,7 @@ Panduan Singkat Aktivasi:
                     return { success: true, message: `Data siswa ${payload.nama} berhasil diperbarui!` };
                 }
 
-                // Kirim kembali kolom eksisting (username/nip/nis/jabatan) agar tidak ter-reset menjadi NULL
+                // Pertahankan username, nip, nis, dan jabatan agar data core_akun tidak tertimpa kosong
                 const { error } = await supabaseClient.rpc('core_admin_update_akun', {
                     p_user_id: target.id,
                     p_nama: String(payload.nama || '').trim(),
@@ -3208,7 +3608,11 @@ Panduan Singkat Aktivasi:
                             p_role: 'walikelas',
                             p_scope_type: 'kelas',
                             p_scope_value: k,
+                            p_ekskul_id: null,
+                            p_nip: target.nip || null,
+                            p_nis: target.nis || null,
                             p_no_wa: String(payload.wa_siswa || '').trim(),
+                            p_jabatan: target.jabatan || '',
                             p_is_active: true
                         });
                         if (rErr) throw rErr;
@@ -3227,7 +3631,17 @@ Panduan Singkat Aktivasi:
                     .delete()
                     .eq('username', String(username));
                 if (error) throw error;
-                return { success: true, message: `Kunci cooldown perangkat untuk Siswa ${username} berhasil di-reset!` };
+
+                // Jika kebetulan direset dari perangkat yang sama, lepas juga kunci lokal untuk username tersebut
+                const localRec = readLocalDeviceCooldown();
+                if (localRec && localRec.username === String(username)) {
+                    safeRemoveLocal(LOCAL_COOLDOWN_KEY);
+                }
+
+                return {
+                    success: true,
+                    message: `Kunci perangkat server untuk Siswa ${username} berhasil di-reset! Siswa kini dapat login di HP baru.`
+                };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
             }
@@ -3252,7 +3666,11 @@ Panduan Singkat Aktivasi:
                         p_role: dataStaff.role,
                         p_scope_type: dataStaff.role === 'walikelas' ? 'kelas' : 'global',
                         p_scope_value: dataStaff.role === 'walikelas' ? k : '',
+                        p_ekskul_id: null,
+                        p_nip: null,
+                        p_nis: null,
                         p_no_wa: String(dataStaff.no_wa || '').trim(),
+                        p_jabatan: '',
                         p_is_active: true
                     });
                     if (error) throw error;
@@ -3302,7 +3720,7 @@ Panduan Singkat Aktivasi:
             }
         }
 
-        // Impor Excel Safe Merge: TIDAK menimpa kolom e-Kesiswaan/SSC lain
+        // Impor Excel Safe Merge: TIDAK menimpa kolom e-Kesiswaan/SSC lain (uid, nisn, nik, agama, dll.)
         async function apiImportDataSiswa(dataArray) {
             try {
                 if (!currentUser?.isSuperAdmin) {
@@ -3400,6 +3818,28 @@ Panduan Singkat Aktivasi:
             }
         }
 
+        // Cek 1 baris absensi hari ini saja (sangat ringan untuk skala 1.000 siswa)
+        async function apiCekAbsenHariIni(username) {
+            try {
+                const sessionCheck = await apiVerifySessionBeforeAbsen();
+                if (!sessionCheck.isValid) {
+                    return { success: false, isSessionExpired: true, message: sessionCheck.message };
+                }
+                const todayLocal = getJakartaDateParts().date;
+                const { data, error } = await supabaseClient
+                    .from('sipena_absensi')
+                    .select('id, timestamp, username, nama, kelas, status, lokasi, notif_wa')
+                    .eq('username', String(username))
+                    .like('timestamp', `${todayLocal}%`)
+                    .order('timestamp', { ascending: false })
+                    .limit(1);
+                if (error) throw error;
+                return { success: true, record: (data && data.length > 0) ? data[0] : null };
+            } catch (e) {
+                return { success: false, message: e.message || String(e) };
+            }
+        }
+
         async function apiUbahPasswordProfil(payload) {
             try {
                 const email = currentUser?.email || currentSession?.user?.email || '';
@@ -3422,6 +3862,7 @@ Panduan Singkat Aktivasi:
             }
         }
 
+        // Simpan absensi terlebih dahulu (respons instan), lalu kirim WA secara non-blocking
         async function apiSimpanAbsen(dataAbsen) {
             try {
                 const sessionCheck = await apiVerifySessionBeforeAbsen();
@@ -3429,8 +3870,14 @@ Panduan Singkat Aktivasi:
                     return { success: false, isSessionExpired: true, message: sessionCheck.message };
                 }
 
-                // Ambil dari cache 5 menit agar 1.000 siswa pagi hari tidak membebani sipena_settings
+                // Cek & perbarui kunci Anti Titip Absen (1 Akun 1 HP - 30 menit)
+                const deviceCheck = await verifyAndLockStudentDevice(dataAbsen.username, dataAbsen.sessionToken, { refreshExpiry: true });
+                if (!deviceCheck.ok) {
+                    return { success: false, isDeviceBlocked: true, message: deviceCheck.message };
+                }
+
                 const config = await apiGetSemuaPengaturan();
+                globalConfig = config;
                 const nowParts = getJakartaDateParts();
                 const holidays = (config.HOLIDAY_DATES && config.HOLIDAY_DATES !== '-')
                     ? config.HOLIDAY_DATES.split(',').map(s => s.trim()).filter(Boolean)
@@ -3441,107 +3888,100 @@ Panduan Singkat Aktivasi:
                     return { success: false, message: offInfo.reason };
                 }
 
-                // Cek cepat maksimal 1 baris khusus hari ini
                 const { data: existingToday } = await supabaseClient
                     .from('sipena_absensi')
-                    .select('id')
+                    .select('id, timestamp, username, nama, kelas, status, lokasi, notif_wa')
                     .eq('username', String(dataAbsen.username))
                     .like('timestamp', `${nowParts.date}%`)
                     .limit(1);
                 if (existingToday && existingToday.length > 0) {
-                    return { success: false, message: 'Anda sudah melakukan presensi hari ini.' };
+                    return { success: false, existingRecord: existingToday[0], message: 'Anda sudah melakukan presensi hari ini.' };
                 }
 
                 let waOrtu = dataAbsen.wa_ortu;
                 let waSiswa = dataAbsen.wa_siswa;
-                if (isMissingVal(waOrtu) || isMissingVal(waSiswa)) {
+                if (!waOrtu || waOrtu === 'undefined' || waOrtu === '-' || !waSiswa || waSiswa === 'undefined' || waSiswa === '-') {
                     const { data: realUser } = await supabaseClient
                         .from('v_siswa_sipena')
                         .select('wa_ortu, wa_siswa')
                         .eq('username', String(dataAbsen.username))
                         .maybeSingle();
                     if (realUser) {
-                        if (isMissingVal(waOrtu)) waOrtu = realUser.wa_ortu;
-                        if (isMissingVal(waSiswa)) waSiswa = realUser.wa_siswa;
+                        if (!waOrtu || waOrtu === 'undefined' || waOrtu === '-') waOrtu = realUser.wa_ortu;
+                        if (!waSiswa || waSiswa === 'undefined' || waSiswa === '-') waSiswa = realUser.wa_siswa;
                     }
                 }
 
-                let status = '';
+                const isHadir = nowParts.time < (config.BATAS_WAKTU || '06:56');
+                const status = isHadir ? 'Hadir' : 'Terlambat';
                 const targetApiKey = getApiKeyByKelas(dataAbsen.kelas, config);
-                let shouldSendSiswa = false;
-                let shouldSendOrtu = false;
-                let targetNumber = '';
-                let msgToSend = '';
+                const waJobs = [];
 
-                if (nowParts.time < (config.BATAS_WAKTU || '06:56')) {
-                    status = 'Hadir';
-                    if (config.TOGGLE_NOTIF_HADIR !== 'Nonaktif' && config.MSG_HADIR && config.MSG_HADIR.trim() !== '' && normalizeWaNumber(waSiswa)) {
-                        shouldSendSiswa = true;
-                        targetNumber = waSiswa;
-                        msgToSend = config.MSG_HADIR
+                let stSiswa = 'Skip';
+                let stOrtu = 'Skip';
+                if (isHadir) {
+                    if (config.TOGGLE_NOTIF_HADIR === 'Aktif' && config.MSG_HADIR && config.MSG_HADIR.trim() !== '' && normalizeWaNumber(waSiswa)) {
+                        const msg = config.MSG_HADIR
                             .replace(/{nama}/g, dataAbsen.nama)
                             .replace(/{waktu}/g, nowParts.time)
                             .replace(/{kelas}/g, dataAbsen.kelas);
+                        waJobs.push({ slot: 'Siswa', nomor: waSiswa, message: msg, apiKey: targetApiKey, kelas: dataAbsen.kelas });
+                        stSiswa = 'Proses';
                     }
                 } else {
-                    status = 'Terlambat';
                     if (config.MSG_TERLAMBAT && config.MSG_TERLAMBAT.trim() !== '' && normalizeWaNumber(waOrtu)) {
-                        shouldSendOrtu = true;
-                        targetNumber = waOrtu;
-                        msgToSend = config.MSG_TERLAMBAT
+                        const msg = config.MSG_TERLAMBAT
                             .replace(/{nama}/g, dataAbsen.nama)
                             .replace(/{waktu}/g, nowParts.time)
                             .replace(/{kelas}/g, dataAbsen.kelas);
+                        waJobs.push({ slot: 'Ortu', nomor: waOrtu, message: msg, apiKey: targetApiKey, kelas: dataAbsen.kelas });
+                        stOrtu = 'Proses';
                     }
                 }
 
-                const useEdge = Boolean(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL && SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL.startsWith('https://'));
-                const canAttemptSend = useEdge || (Boolean(targetApiKey) && targetApiKey !== '-');
-                const notifStatus = `Siswa:${shouldSendSiswa && canAttemptSend ? 'Kirim' : 'Skip'}|Ortu:${shouldSendOrtu && canAttemptSend ? 'Kirim' : 'Skip'}|Wali:Skip`;
+                const notifStatus = `Siswa:${stSiswa}|Ortu:${stOrtu}|Wali:Skip`;
+                const insertPayload = {
+                    timestamp: nowParts.timestamp,
+                    username: String(dataAbsen.username || ''),
+                    nama: String(dataAbsen.nama || ''),
+                    kelas: String(dataAbsen.kelas || ''),
+                    status,
+                    lokasi: String(dataAbsen.lokasi || ''),
+                    wa_siswa: String(waSiswa || ''),
+                    wa_ortu: String(waOrtu || ''),
+                    notif_wa: notifStatus
+                };
 
-                // 1) Simpan absensi DULU agar UI siswa langsung selesai tanpa menunggu respons MoonWA
-                const { data: insertedRow, error } = await supabaseClient
+                const { data: inserted, error } = await supabaseClient
                     .from('sipena_absensi')
-                    .insert([{
-                        timestamp: nowParts.timestamp,
-                        username: String(dataAbsen.username || ''),
-                        nama: String(dataAbsen.nama || ''),
-                        kelas: String(dataAbsen.kelas || ''),
-                        status,
-                        lokasi: String(dataAbsen.lokasi || ''),
-                        wa_siswa: String(waSiswa || ''),
-                        wa_ortu: String(waOrtu || ''),
-                        notif_wa: notifStatus
-                    }])
-                    .select('id, timestamp, status')
+                    .insert([insertPayload])
+                    .select('id, timestamp, username, nama, kelas, status, lokasi, notif_wa')
                     .single();
+
                 if (error) {
                     if (error.code === '23505') {
-                        return { success: false, message: 'Anda sudah melakukan presensi hari ini.' };
+                        const chk = await apiCekAbsenHariIni(dataAbsen.username);
+                        return { success: false, existingRecord: chk.record || null, message: 'Presensi hari ini sudah tercatat di sistem.' };
                     }
                     throw error;
                 }
 
-                // 2) Kirim notifikasi WA secara non-blocking di latar belakang
-                if ((shouldSendSiswa || shouldSendOrtu) && canAttemptSend) {
-                    const canUpdateDb = Boolean(currentUser && currentUser.role !== 'siswa');
-                    Promise.resolve().then(async () => {
-                        const waResult = await sendWhatsAppText(targetNumber, msgToSend, targetApiKey, dataAbsen.kelas);
-                        if (canUpdateDb && insertedRow?.id) {
-                            const finalNotif = shouldSendSiswa
-                                ? `Siswa:${waResult}|Ortu:Skip|Wali:Skip`
-                                : `Siswa:Skip|Ortu:${waResult}|Wali:Skip`;
-                            await supabaseClient.from('sipena_absensi').update({ notif_wa: finalNotif }).eq('id', insertedRow.id);
-                        }
-                    }).catch(bgErr => console.warn('Background WA absen error:', bgErr));
+                // Kirim WA secara non-blocking agar HP siswa langsung selesai tanpa menunggu MoonWA
+                if (waJobs.length > 0) {
+                    dispatchWaJobsInBackground(inserted?.id, waJobs);
                 }
 
-                return { success: true, record: insertedRow, message: `Absensi berhasil disimpan! (${status})` };
+                return {
+                    success: true,
+                    record: inserted || insertPayload,
+                    message: `Absensi berhasil disimpan! (${status})`
+                };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
             }
         }
 
+        // Simpan izin terlebih dahulu (respons instan), lalu kirim WA ke Wali & Ortu di latar belakang
         async function apiSimpanIzin(dataIzin) {
             try {
                 const sessionCheck = await apiVerifySessionBeforeAbsen();
@@ -3549,7 +3989,14 @@ Panduan Singkat Aktivasi:
                     return { success: false, isSessionExpired: true, message: sessionCheck.message };
                 }
 
+                // Cek & perbarui kunci Anti Titip Absen (1 Akun 1 HP - 30 menit)
+                const deviceCheck = await verifyAndLockStudentDevice(dataIzin.username, dataIzin.sessionToken, { refreshExpiry: true });
+                if (!deviceCheck.ok) {
+                    return { success: false, isDeviceBlocked: true, message: deviceCheck.message };
+                }
+
                 const config = await apiGetSemuaPengaturan();
+                globalConfig = config;
                 const nowParts = getJakartaDateParts();
                 const holidays = (config.HOLIDAY_DATES && config.HOLIDAY_DATES !== '-')
                     ? config.HOLIDAY_DATES.split(',').map(s => s.trim()).filter(Boolean)
@@ -3560,76 +4007,88 @@ Panduan Singkat Aktivasi:
                     return { success: false, message: offInfo.reason };
                 }
 
+                const { data: existingToday } = await supabaseClient
+                    .from('sipena_absensi')
+                    .select('id, timestamp, username, nama, kelas, status, lokasi, notif_wa')
+                    .eq('username', String(dataIzin.username))
+                    .like('timestamp', `${nowParts.date}%`)
+                    .limit(1);
+                if (existingToday && existingToday.length > 0) {
+                    return { success: false, existingRecord: existingToday[0], message: 'Anda sudah melakukan presensi/izin hari ini.' };
+                }
+
                 let waOrtu = dataIzin.wa_ortu;
                 let waWali = dataIzin.wa_walikelas;
                 let waSiswa = dataIzin.wa_siswa;
-                if (isMissingVal(waOrtu) || isMissingVal(waWali) || isMissingVal(waSiswa)) {
+                if (!waOrtu || waOrtu === '-' || !waWali || waWali === '-' || !waSiswa || waSiswa === '-') {
                     const { data: realUser } = await supabaseClient
                         .from('v_siswa_sipena')
                         .select('wa_ortu, wa_siswa, wa_walikelas')
                         .eq('username', String(dataIzin.username))
                         .maybeSingle();
                     if (realUser) {
-                        if (isMissingVal(waOrtu)) waOrtu = realUser.wa_ortu;
-                        if (isMissingVal(waWali)) waWali = realUser.wa_walikelas;
-                        if (isMissingVal(waSiswa)) waSiswa = realUser.wa_siswa;
+                        if (!waOrtu || waOrtu === 'undefined' || waOrtu === '-') waOrtu = realUser.wa_ortu;
+                        if (!waWali || waWali === 'undefined' || waWali === '-') waWali = realUser.wa_walikelas;
+                        if (!waSiswa || waSiswa === 'undefined' || waSiswa === '-') waSiswa = realUser.wa_siswa;
                     }
                 }
 
                 const targetApiKey = getApiKeyByKelas(dataIzin.kelas, config);
-                const useEdge = Boolean(SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL && SUPABASE_CONFIG.WA_EDGE_FUNCTION_URL.startsWith('https://'));
-                const canAttemptSend = useEdge || (Boolean(targetApiKey) && targetApiKey !== '-');
-                const hasIzinTemplate = Boolean(config.MSG_IZIN && config.MSG_IZIN.trim() !== '');
-                const sendWali = hasIzinTemplate && canAttemptSend && Boolean(normalizeWaNumber(waWali));
-                const sendOrtu = hasIzinTemplate && canAttemptSend && Boolean(normalizeWaNumber(waOrtu));
-                const notifStatus = `Siswa:Skip|Ortu:${sendOrtu ? 'Kirim' : 'Skip'}|Wali:${sendWali ? 'Kirim' : 'Skip'}`;
+                const waJobs = [];
+                let stWali = 'Skip';
+                let stOrtu = 'Skip';
 
-                // 1) Simpan izin DULU agar UI siswa langsung selesai tanpa menunggu MoonWA
-                const { data: insertedRow, error } = await supabaseClient
-                    .from('sipena_absensi')
-                    .insert([{
-                        timestamp: nowParts.timestamp,
-                        username: String(dataIzin.username || ''),
-                        nama: String(dataIzin.nama || ''),
-                        kelas: String(dataIzin.kelas || ''),
-                        status: 'Izin',
-                        lokasi: 'Alasan: ' + String(dataIzin.alasan || ''),
-                        wa_siswa: String(waSiswa || ''),
-                        wa_ortu: String(waOrtu || ''),
-                        notif_wa: notifStatus
-                    }])
-                    .select('id, timestamp, status')
-                    .single();
-                if (error) {
-                    if (error.code === '23505') {
-                        return { success: false, message: 'Anda sudah memiliki catatan kehadiran/izin hari ini.' };
-                    }
-                    throw error;
-                }
-
-                // 2) Kirim WA izin ke Wali Kelas & Ortu di latar belakang
-                if (sendWali || sendOrtu) {
+                if (config.MSG_IZIN && config.MSG_IZIN.trim() !== '') {
                     const msg = config.MSG_IZIN
                         .replace(/{nama}/g, dataIzin.nama)
                         .replace(/{kelas}/g, dataIzin.kelas)
                         .replace(/{alasan}/g, dataIzin.alasan);
-                    const msgOrtu = `*(Konfirmasi Sistem - Tembusan Orang Tua)*\n${msg}`;
-                    const canUpdateDb = Boolean(currentUser && currentUser.role !== 'siswa');
-                    Promise.resolve().then(async () => {
-                        const [sWali, sOrtu] = await Promise.all([
-                            sendWali ? sendWhatsAppText(waWali, msg, targetApiKey, dataIzin.kelas) : Promise.resolve('Skip'),
-                            sendOrtu ? sendWhatsAppText(waOrtu, msgOrtu, targetApiKey, dataIzin.kelas) : Promise.resolve('Skip')
-                        ]);
-                        if (canUpdateDb && insertedRow?.id) {
-                            await supabaseClient
-                                .from('sipena_absensi')
-                                .update({ notif_wa: `Siswa:Skip|Ortu:${sOrtu}|Wali:${sWali}` })
-                                .eq('id', insertedRow.id);
-                        }
-                    }).catch(bgErr => console.warn('Background WA izin error:', bgErr));
+                    if (normalizeWaNumber(waWali)) {
+                        waJobs.push({ slot: 'Wali', nomor: waWali, message: msg, apiKey: targetApiKey, kelas: dataIzin.kelas });
+                        stWali = 'Proses';
+                    }
+                    if (normalizeWaNumber(waOrtu)) {
+                        waJobs.push({ slot: 'Ortu', nomor: waOrtu, message: `*(Konfirmasi Sistem - Tembusan Orang Tua)*\n${msg}`, apiKey: targetApiKey, kelas: dataIzin.kelas });
+                        stOrtu = 'Proses';
+                    }
                 }
 
-                return { success: true, record: insertedRow, message: 'Pengajuan izin berhasil direkam!' };
+                const notifStatus = `Siswa:Skip|Ortu:${stOrtu}|Wali:${stWali}`;
+                const insertPayload = {
+                    timestamp: nowParts.timestamp,
+                    username: String(dataIzin.username || ''),
+                    nama: String(dataIzin.nama || ''),
+                    kelas: String(dataIzin.kelas || ''),
+                    status: 'Izin',
+                    lokasi: 'Alasan: ' + String(dataIzin.alasan || ''),
+                    wa_siswa: String(waSiswa || ''),
+                    wa_ortu: String(waOrtu || ''),
+                    notif_wa: notifStatus
+                };
+
+                const { data: inserted, error } = await supabaseClient
+                    .from('sipena_absensi')
+                    .insert([insertPayload])
+                    .select('id, timestamp, username, nama, kelas, status, lokasi, notif_wa')
+                    .single();
+
+                if (error) {
+                    if (error.code === '23505') {
+                        const chk = await apiCekAbsenHariIni(dataIzin.username);
+                        return { success: false, existingRecord: chk.record || null, message: 'Presensi/izin hari ini sudah tercatat di sistem.' };
+                    }
+                    throw error;
+                }
+
+                if (waJobs.length > 0) {
+                    dispatchWaJobsInBackground(inserted?.id, waJobs);
+                }
+
+                return {
+                    success: true,
+                    record: inserted || insertPayload,
+                    message: 'Pengajuan izin berhasil direkam!'
+                };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
             }
@@ -3637,9 +4096,6 @@ Panduan Singkat Aktivasi:
 
         async function apiSimpanDispensasiMassal(payload) {
             try {
-                if (currentUser?.isSuperAdmin) {
-                    await ensureSuperAdminSecretsLoaded();
-                }
                 const config = await apiGetSemuaPengaturan();
                 const { data: targetUser, error: uErr } = await supabaseClient
                     .from('v_siswa_sipena')
@@ -3680,20 +4136,18 @@ Panduan Singkat Aktivasi:
 
                 if (rows.length > 0) {
                     const { error } = await supabaseClient.from('sipena_absensi').insert(rows);
-                    if (error) {
-                        if (error.code === '23505') {
-                            return { success: false, message: 'Sebagian tanggal pada rentang tersebut sudah memiliki catatan absensi untuk siswa ini.' };
-                        }
-                        throw error;
-                    }
+                    if (error) throw error;
                 }
 
                 const waOrtu = targetUser.wa_ortu ? String(targetUser.wa_ortu).trim() : '';
-                if (waOrtu && waOrtu !== '-') {
+                if (waOrtu && waOrtu !== '-' && normalizeWaNumber(waOrtu)) {
                     const tglMulai = `${String(sd).padStart(2, '0')}/${String(sm).padStart(2, '0')}/${sy}`;
                     const tglSelesai = `${String(ed).padStart(2, '0')}/${String(em).padStart(2, '0')}/${ey}`;
                     const msg = `*(INFO DISPENSASI)*\nYth. Orang Tua dari *${targetUser.nama}*,\n\nKami menginformasikan bahwa ananda telah diberikan status *${payload.status}* dari tanggal ${tglMulai} s.d ${tglSelesai}.\n\nAlasan: ${payload.alasan}\n\nTerima kasih.`;
-                    await sendWhatsAppText(waOrtu, msg, getApiKeyByKelas(targetUser.kelas, config), targetUser.kelas);
+                    // Kirim WA rekap dispensasi secara non-blocking
+                    Promise.resolve().then(() =>
+                        sendWhatsAppText(waOrtu, msg, getApiKeyByKelas(targetUser.kelas, config), targetUser.kelas, { keepalive: true })
+                    );
                 }
 
                 return { success: true, message: `${rows.length} hari absensi berhasil ditambahkan untuk ${targetUser.nama}.` };
@@ -3702,82 +4156,53 @@ Panduan Singkat Aktivasi:
             }
         }
 
-        // Cek cepat 1 baris khusus hari ini (tidak lagi menarik seluruh riwayat semester)
-        async function apiCekAbsenHariIni(username) {
-            try {
-                const sessionCheck = await apiVerifySessionBeforeAbsen();
-                if (!sessionCheck.isValid) {
-                    return { success: false, isSessionExpired: true, message: sessionCheck.message };
-                }
-                const todayLocal = getJakartaDateParts().date;
-                const { data, error } = await supabaseClient
-                    .from('sipena_absensi')
-                    .select('id, timestamp, status, lokasi, notif_wa')
-                    .eq('username', String(username))
-                    .like('timestamp', `${todayLocal}%`)
-                    .order('timestamp', { ascending: false })
-                    .limit(1);
-                if (error) throw error;
-                return { success: true, data: data || [] };
-            } catch (e) {
-                return { success: false, message: e.message || String(e) };
-            }
-        }
-
-        async function apiGetRiwayatAbsen(username, role, kelasStr, filterWaktuVal = 'semua') {
+        // Pengambilan riwayat rekap laporan dengan filter tanggal & kelas langsung di server
+        async function apiGetRiwayatAbsen(username, role, kelasStr, filterWaktuVal = 'semester_ini') {
             try {
                 const sessionCheck = await apiVerifySessionBeforeAbsen();
                 if (!sessionCheck.isValid) {
                     return { success: false, isSessionExpired: true, message: sessionCheck.message };
                 }
 
-                const bounds = getFilterDateBounds(filterWaktuVal);
-                const applyBounds = q => {
-                    let query = q.order('timestamp', { ascending: false });
-                    if (bounds) {
-                        query = query
-                            .gte('timestamp', `${bounds.startDate} 00:00:00`)
-                            .lte('timestamp', `${bounds.endDate} 23:59:59`);
-                    }
-                    return query;
+                const range = getWaktuRangeFilter(filterWaktuVal);
+                const applyDateRange = (q) => {
+                    let next = q.order('timestamp', { ascending: false });
+                    if (range.start) next = next.gte('timestamp', range.start);
+                    if (range.end) next = next.lte('timestamp', range.end);
+                    return next;
                 };
 
                 if (role === 'siswa') {
                     const rows = await fetchAllRows('sipena_absensi', q =>
-                        applyBounds(q.eq('username', String(username)))
+                        applyDateRange(q.eq('username', String(username)))
                     );
                     return { success: true, data: rows };
                 }
 
                 if (role === 'walikelas') {
                     let activeKelas = kelasStr || '';
-                    if (!activeKelas || activeKelas === '-') {
-                        const refreshed = await buildUserFromSsoContext(currentSession);
-                        if (refreshed.ok && refreshed.user.role === 'walikelas') {
-                            activeKelas = refreshed.user.kelas;
-                        }
+                    const refreshed = await buildUserFromSsoContext(currentSession);
+                    if (refreshed.ok && refreshed.user.role === 'walikelas') {
+                        activeKelas = refreshed.user.kelas;
                     }
                     const kelasList = parseKelasList(activeKelas);
                     if (kelasList.length === 0) {
                         return { success: true, data: [], updatedKelas: activeKelas };
                     }
-                    const orExpr = kelasList
-                        .map(k => {
-                            const safeK = k.replace(/[%,()"]/g, '').trim();
-                            if (!safeK) return '';
-                            return safeK.includes(' ') ? `kelas.ilike."${safeK}"` : `kelas.ilike.${safeK}`;
-                        })
-                        .filter(Boolean)
-                        .join(',');
-                    const rows = await fetchAllRows('sipena_absensi', q => {
-                        const base = orExpr ? q.or(orExpr) : q;
-                        return applyBounds(base);
-                    });
-                    const filtered = rows.filter(r => isClassMatched(r.kelas, kelasList));
-                    return { success: true, data: filtered, updatedKelas: activeKelas };
+                    try {
+                        const orExpr = buildKelasOrFilter(kelasList);
+                        const rows = await fetchAllRows('sipena_absensi', q =>
+                            applyDateRange(orExpr ? q.or(orExpr) : q)
+                        );
+                        return { success: true, data: rows.filter(r => isClassMatched(r.kelas, kelasList)), updatedKelas: activeKelas };
+                    } catch (orErr) {
+                        console.warn('Fallback filter kelas client-side:', orErr);
+                        const rows = await fetchAllRows('sipena_absensi', q => applyDateRange(q));
+                        return { success: true, data: rows.filter(r => isClassMatched(r.kelas, kelasList)), updatedKelas: activeKelas };
+                    }
                 }
 
-                const rows = await fetchAllRows('sipena_absensi', q => applyBounds(q));
+                const rows = await fetchAllRows('sipena_absensi', q => applyDateRange(q));
                 return { success: true, data: rows };
             } catch (e) {
                 return { success: false, message: e.message || String(e) };
@@ -3862,9 +4287,6 @@ Panduan Singkat Aktivasi:
 
         async function apiGetDaftarBroadcast(jenjang, targetTarget) {
             try {
-                if (currentUser?.isSuperAdmin) {
-                    await ensureSuperAdminSecretsLoaded();
-                }
                 const config = await apiGetSemuaPengaturan();
                 const siswaList = await fetchAllRows('v_siswa_sipena', q => q.order('username', { ascending: true }));
 
@@ -3937,15 +4359,6 @@ Panduan Singkat Aktivasi:
         // =====================================================================
         // UTILITAS UI, SIDEBAR, LOADING, & NAVIGASI
         // =====================================================================
-        function getLocalDeviceId() {
-            let localId = safeGetLocal('s_absensi_device_id');
-            if (!localId) {
-                localId = 'dev-' + Math.random().toString(36).substring(2, 11) + '-' + Date.now();
-                safeSetLocal('s_absensi_device_id', localId);
-            }
-            return localId;
-        }
-
         function showIphoneGuide() {
             Swal.fire({
                 title: '<i class="fas fa-mobile-alt text-primary"></i> Panduan Instalasi (PWA)',
@@ -4020,9 +4433,27 @@ Panduan Singkat Aktivasi:
                 const btnDatang = document.getElementById('btnDatang');
                 const btnIzin = document.getElementById('btnIzin');
                 const offInfo = getAppOffInfo(currentUser.kelas);
-                if (btnDatang) btnDatang.disabled = offInfo.isOff;
-                if (btnIzin) btnIzin.disabled = offInfo.isOff;
+                const disableAll = offInfo.isOff || isSubmittingAbsen;
+                if (btnDatang) btnDatang.disabled = disableAll;
+                if (btnIzin) btnIzin.disabled = disableAll;
             }
+        }
+
+        function populateProfileIdentityCard() {
+            if (!currentUser) return;
+            const roleLabels = {
+                admin: currentUser.isSuperAdmin ? 'Super Admin' : 'Admin',
+                staff: 'Staff',
+                gurubk: 'Guru BK',
+                walikelas: 'Wali Kelas',
+                siswa: 'Siswa'
+            };
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v || '-'; };
+            setTxt('profInfoNama', currentUser.nama);
+            setTxt('profInfoUser', currentUser.role === 'siswa' ? (currentUser.username || currentUser.email) : (currentUser.email || currentUser.username));
+            setTxt('profInfoRole', roleLabels[currentUser.role] || currentUser.role);
+            setTxt('profInfoKelas', currentUser.kelas && currentUser.kelas !== '-' ? currentUser.kelas : 'Seluruh Kelas / Global');
+            updateDeviceLockDisplay();
         }
 
         function switchMenu(menuId) {
@@ -4042,6 +4473,7 @@ Panduan Singkat Aktivasi:
                 if (currentUser?.role === 'siswa') {
                     const page = document.getElementById('pageDashboardSiswa');
                     if (page) page.classList.remove('hidden');
+                    updateDeviceLockDisplay();
                     cekAbsenHariIni();
                 } else {
                     const page = document.getElementById('pageDashboardAdmin');
@@ -4060,6 +4492,7 @@ Panduan Singkat Aktivasi:
                 if (nav) nav.classList.add('active');
                 const page = document.getElementById('pageProfil');
                 if (page) page.classList.remove('hidden');
+                populateProfileIdentityCard();
             } else if (menuId === 'pengaturan') {
                 const nav = document.getElementById('navPengaturan');
                 if (nav) nav.classList.add('active');
@@ -4067,7 +4500,7 @@ Panduan Singkat Aktivasi:
                 if (page) page.classList.remove('hidden');
                 updateModeStatusStyles();
                 if (isLiveSupabase() && currentUser?.isSuperAdmin) {
-                    ensureSuperAdminSecretsLoaded();
+                    ensureSecretsLoaded();
                 }
             } else if (menuId === 'kelolaakun') {
                 const nav = document.getElementById('navKelola');
@@ -4081,13 +4514,16 @@ Panduan Singkat Aktivasi:
                 const page = document.getElementById('pageBroadcast');
                 if (page) page.classList.remove('hidden');
                 if (isLiveSupabase() && currentUser?.isSuperAdmin) {
-                    ensureSuperAdminSecretsLoaded();
+                    ensureSecretsLoaded();
                 }
             } else if (menuId === 'dispensasi') {
                 const nav = document.getElementById('navDispensasi');
                 if (nav) nav.classList.add('active');
                 const page = document.getElementById('pageDispensasi');
                 if (page) page.classList.remove('hidden');
+                if (isLiveSupabase() && currentUser?.isSuperAdmin) {
+                    ensureSecretsLoaded();
+                }
                 loadDaftarPengguna();
             }
 
@@ -4140,6 +4576,7 @@ Panduan Singkat Aktivasi:
                     await new Promise(r => setTimeout(r, 400));
                     res = { success: true, data: [{ nama: 'Andi Susanto', kelas: '10A', nomor: '08123456789', apiKey: 'demo' }] };
                 } else {
+                    if (currentUser?.isSuperAdmin) await ensureSecretsLoaded();
                     res = await apiGetDaftarBroadcast(jenjang, target);
                 }
                 endLoading();
@@ -4534,110 +4971,138 @@ Panduan Singkat Aktivasi:
         }
 
         // =====================================================================
-        // INISIALISASI APLIKASI & DETEKSI SESI SSO OTOMATIS (DOMContentLoaded)
+        // INISIALISASI APLIKASI & DETEKSI SESI SSO OTOMATIS
+        // - Login awal tanpa sesi -> otomatis kembali ke tampilan Portal SSO.
+        // - Siswa masuk lewat Portal SSO -> wajib lolos cek 1 Akun 1 HP (30 menit).
         // =====================================================================
-        async function bootSipena9() {
-            isBooting = true;
-            try {
-                updatePortalLinks();
-                updateAnnouncementDate();
-                toggleGuruKelasField();
-
-                if (!isLiveSupabase()) {
-                    const preview = document.getElementById('previewAlert');
-                    if (preview) preview.classList.remove('hidden');
-                    const lblId = document.getElementById('lblLoginIdentifier');
-                    if (lblId) lblId.innerText = 'Username (Demo)';
-                    const inputId = document.getElementById('loginUsername');
-                    if (inputId) inputId.placeholder = 'admin / staff1 / wali10a / siswa1';
-                    applyAppLogo('');
-                    checkPreviewLoginState();
-                    return;
-                }
-
-                // Mode Live SSO Terpusat
-                const ssoBadge = document.getElementById('ssoLoginBadge');
-                if (ssoBadge) ssoBadge.classList.remove('hidden');
-                const btnPortal = document.getElementById('btnLoginViaPortal');
-                if (btnPortal) btnPortal.classList.remove('hidden');
-                const profilNote = document.getElementById('profilSsoNote');
-                if (profilNote) profilNote.classList.remove('hidden');
-                const kelolaNotice = document.getElementById('kelolaSsoNotice');
-                if (kelolaNotice) kelolaNotice.classList.remove('hidden');
-
-                const sPass = document.getElementById('siswaPassword');
-                if (sPass) sPass.required = false;
-                const gPass = document.getElementById('guruPassword');
-                if (gPass) gPass.required = false;
-
-                // Sinkronkan login / logout / refresh token lintas tab same-origin
-                supabaseClient.auth.onAuthStateChange(async (event, session) => {
-                    if (event === 'SIGNED_OUT') {
-                        clearCachedSettings();
-                        inMemoryWaSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
-                        loadedSecretsOk = false;
-                        currentSession = null;
-                        currentUser = null;
-                        safeRemoveSession('authUser');
+        async function bootActiveSsoSession(session, { isManualLogin = false } = {}) {
+            currentSession = session;
+            const resUser = await buildUserFromSsoContext(session);
+            if (!resUser.ok) {
+                endLoading();
+                if (resUser.denied) {
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: 'Akses Ditolak',
+                        text: resUser.message,
+                        confirmButtonText: 'Kembali ke Portal SSO',
+                        confirmButtonColor: '#0277bd',
+                        allowOutsideClick: false
+                    });
+                    if (!redirectToPortal('denied=sipena9')) {
                         showLoginView();
-                    } else if (event === 'TOKEN_REFRESHED' && session) {
-                        currentSession = session;
-                    } else if (event === 'SIGNED_IN' && session && !currentUser && !isBooting && !isHandlingManualLogin) {
-                        currentSession = session;
-                        const resUser = await buildUserFromSsoContext(session);
-                        if (resUser.ok) {
-                            currentUser = resUser.user;
-                            hideSsoDiag();
-                            await fetchPengaturan(() => { applyAppLogo(globalConfig.APP_LOGO_URL); });
-                            showMainApp();
-                        }
+                        showSsoDiag(`<strong>Akses Ditolak:</strong> ${escapeHtml(resUser.message)}`);
                     }
-                });
+                    return false;
+                }
+                if (isManualLogin) {
+                    await supabaseClient.auth.signOut().catch(() => {});
+                    safeRemoveLocal(SMAN9_SSO_STORAGE_KEY);
+                }
+                showLoginView();
+                showSsoDiag(`<strong>Gagal membaca konteks akun SSO:</strong><br>${escapeHtml(resUser.message)}`);
+                return false;
+            }
 
-                startLoading('Memeriksa sesi SSO SMAN 9...');
+            // Wajib cek Anti Titip Absen (1 Akun 1 HP - 30 menit) untuk setiap akun SISWA
+            // Berlaku juga saat siswa login di Portal SSO lalu masuk ke SIPENA9!
+            if (resUser.user.role === 'siswa') {
+                const deviceCheck = await verifyAndLockStudentDevice(
+                    resUser.user.username,
+                    getLocalDeviceId(),
+                    { refreshExpiry: isManualLogin }
+                );
+                if (!deviceCheck.ok) {
+                    endLoading();
+                    await rejectDeviceAndReturnToPortal(deviceCheck.message);
+                    return false;
+                }
+            }
+
+            currentUser = resUser.user;
+            showSsoDiag('');
+            await fetchPengaturan(() => { applyAppLogo(globalConfig.APP_LOGO_URL); });
+            endLoading();
+            showMainApp();
+            return true;
+        }
+
+        async function initializeApp() {
+            if (isBooting) return;
+            isBooting = true;
+
+            updatePortalLinks();
+            updateAnnouncementDate();
+            updateSemesterFilterLabels();
+            toggleGuruKelasField();
+
+            if (!isLiveSupabase()) {
+                const preview = document.getElementById('previewAlert');
+                if (preview) preview.classList.remove('hidden');
+                const lblId = document.getElementById('lblLoginIdentifier');
+                if (lblId) lblId.innerText = 'Username (Demo)';
+                const inputId = document.getElementById('loginUsername');
+                if (inputId) inputId.placeholder = 'admin / staff1 / wali10a / siswa1';
+                applyAppLogo('');
+                checkPreviewLoginState();
+                isBooting = false;
+                return;
+            }
+
+            // Aktifkan label integrasi SSO
+            const ssoBadge = document.getElementById('ssoLoginBadge');
+            if (ssoBadge) ssoBadge.classList.remove('hidden');
+            const btnPortal = document.getElementById('btnLoginViaPortal');
+            if (btnPortal) btnPortal.classList.remove('hidden');
+            const profilNote = document.getElementById('profilSsoNote');
+            if (profilNote) profilNote.classList.remove('hidden');
+            const kelolaNotice = document.getElementById('kelolaSsoNotice');
+            if (kelolaNotice) kelolaNotice.classList.remove('hidden');
+
+            const sPass = document.getElementById('siswaPassword');
+            if (sPass) sPass.required = false;
+            const gPass = document.getElementById('guruPassword');
+            if (gPass) gPass.required = false;
+
+            // Sinkronisasi sesi lintas tab (login & logout dari Portal SSO)
+            supabaseClient.auth.onAuthStateChange(async (event, session) => {
+                if (event === 'SIGNED_OUT') {
+                    if (isRedirectingToPortal) return;
+                    clearSettingsCache();
+                    currentSession = null;
+                    currentUser = null;
+                    runtimeSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
+                    secretsLoadedSuccessfully = false;
+                    safeRemoveSession('authUser');
+                    if (SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL && !hasLocalLoginOverride()) {
+                        if (redirectToPortal()) return;
+                    }
+                    showLoginView();
+                } else if (event === 'TOKEN_REFRESHED' && session) {
+                    currentSession = session;
+                } else if (event === 'SIGNED_IN' && session && !currentUser && !isBooting && !isHandlingManualLogin) {
+                    startLoading('Memeriksa sesi SSO SMAN 9...');
+                    await bootActiveSsoSession(session, { isManualLogin: false });
+                }
+            });
+
+            startLoading('Memeriksa sesi SSO SMAN 9...');
+            try {
                 const { data: { session }, error } = await supabaseClient.auth.getSession();
                 if (!error && session && session.user) {
-                    currentSession = session;
-                    const resUser = await buildUserFromSsoContext(session);
-                    if (!resUser.ok) {
-                        endLoading();
-                        if (resUser.denied) {
-                            await Swal.fire({
-                                icon: 'warning',
-                                title: 'Akses Ditolak',
-                                text: resUser.message,
-                                confirmButtonText: 'Kembali ke Portal SSO',
-                                confirmButtonColor: '#0277bd'
-                            });
-                            window.location.href = resolvePortalUrl() + '?denied=sipena9';
-                            return;
-                        }
-                        showLoginView();
-                        showSsoDiag('<strong>Info Sesi SSO:</strong> ' + escapeHtml(resUser.message));
-                        Swal.fire('Gagal Memuat Sesi', resUser.message, 'error');
-                        return;
-                    }
-                    currentUser = resUser.user;
-                    hideSsoDiag();
-                    await fetchPengaturan(() => { applyAppLogo(globalConfig.APP_LOGO_URL); });
-                    endLoading();
-                    showMainApp();
+                    await bootActiveSsoSession(session, { isManualLogin: false });
                 } else {
                     endLoading();
-                    if (SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL) {
-                        window.location.href = resolvePortalUrl();
-                        return;
+                    // Login awal: langsung tampilkan halaman Portal SSO sebelum login!
+                    if (SUPABASE_CONFIG.AUTO_REDIRECT_TO_PORTAL && !hasLocalLoginOverride()) {
+                        if (redirectToPortal()) return;
                     }
                     applyAppLogo('');
                     showLoginView();
-                    const originInfo = escapeHtml(window.location.origin || window.location.protocol);
-                    const hasTokenKey = Boolean(safeGetLocal(SMAN9_SSO_STORAGE_KEY));
-                    const errDetail = error ? `<br>Detail: ${escapeHtml(error.message)}` : '';
                     showSsoDiag(
-                        `<strong><i class="fas fa-info-circle me-1"></i> Info Sesi SSO:</strong> ` +
-                        `Sesi login dari Portal belum terbaca di alamat ini (<code>${originInfo}</code>, ` +
-                        `token: <b>${hasTokenKey ? 'ada tapi tidak valid/kedaluwarsa' : 'tidak ditemukan'}</b>).${errDetail}<br>` +
-                        `Pastikan Portal &amp; SIPENA9 sama-sama dibuka lewat domain GitHub Pages yang identik (<code>https://kesiswaansman9sby-blip.github.io/...</code>), atau silakan login langsung di atas.`
+                        `<strong><i class="fas fa-info-circle me-1"></i> Belum Ada Sesi SSO Aktif</strong><br>` +
+                        `Pada URL GitHub Pages aktif, halaman ini otomatis mengarahkan Anda ke <strong>tampilan Portal SSO sebelum login</strong> (<code>${escapeHtml(getPortalUrl())}</code>).<br>` +
+                        `Origin saat ini: <code>${escapeHtml(window.location.origin)}</code>`
                     );
                 }
             } catch (e) {
@@ -4645,13 +5110,17 @@ Panduan Singkat Aktivasi:
                 endLoading();
                 applyAppLogo('');
                 showLoginView();
-                showSsoDiag('<strong>Info Sesi SSO:</strong> Terjadi kendala saat memeriksa sesi: ' + escapeHtml(e?.message || String(e)));
+                showSsoDiag(`<strong>Terjadi error saat memeriksa sesi SSO:</strong><br>${escapeHtml(e?.message || String(e))}`);
             } finally {
                 isBooting = false;
             }
         }
 
-        document.addEventListener('DOMContentLoaded', bootSipena9);
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeApp);
+        } else {
+            initializeApp();
+        }
 
         function checkPreviewLoginState() {
             const savedUser = safeGetSession('authUser');
@@ -4682,13 +5151,13 @@ Panduan Singkat Aktivasi:
         }
 
         function showMainApp() {
-            hideSsoDiag();
             const loginView = document.getElementById('loginView');
             if (loginView) loginView.classList.add('hidden');
             const mainAppView = document.getElementById('mainAppView');
             if (mainAppView) mainAppView.classList.remove('hidden');
 
             updateAnnouncementDate();
+            updateSemesterFilterLabels();
             updateAnnouncementBarMessage();
 
             const roleLabels = {
@@ -4718,7 +5187,16 @@ Panduan Singkat Aktivasi:
             const waliBanner = document.getElementById('waliKelasInfoBanner'); if (waliBanner) waliBanner.classList.add('hidden');
             selectedAbsensiIds.clear();
 
-            // Default ringan: Admin/Staff 7 hari terakhir; Wali Kelas & Siswa langsung 1 Semester penuh
+            // Sembunyikan tab cadangan tambah/impor bagi non-Super-Admin pada mode SSO
+            const showBackupTabs = !isLiveSupabase() || Boolean(currentUser.isSuperAdmin);
+            ['tabNavTambahSiswa', 'tabNavTambahGuru', 'tabNavImport'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', !showBackupTabs);
+            });
+
+            // Default filter waktu:
+            // - Wali Kelas & Siswa: Semester Ini (langsung menampilkan 1 semester penuh)
+            // - Admin / Staff / Guru BK: 7 Hari Terakhir (ringan di skala 1.000 siswa, bisa ganti ke Semester Ini)
             const filterWaktu = document.getElementById('filterWaktu');
             if (filterWaktu) {
                 filterWaktu.value = (currentUser.role === 'walikelas' || currentUser.role === 'siswa')
@@ -4728,23 +5206,7 @@ Panduan Singkat Aktivasi:
             const filterStatus = document.getElementById('filterStatus'); if (filterStatus) filterStatus.value = 'semua';
             const filterSearch = document.getElementById('filterSearch'); if (filterSearch) filterSearch.value = '';
 
-            // Isi ringkasan identitas SSO di halaman Profil Saya
-            const profilBox = document.getElementById('profilSsoInfoBox');
-            if (profilBox) {
-                profilBox.classList.remove('hidden');
-                const setP = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v || '-'; };
-                setP('profilInfoNama', currentUser.nama);
-                setP('profilInfoIdentitas', currentUser.role === 'siswa' ? currentUser.username : (currentUser.email || currentUser.username));
-                setP('profilInfoRole', roleLabel);
-                setP('profilInfoKelas', currentUser.kelas || '-');
-            }
-
-            // Tab tambah/impor master hanya tampil untuk Super Admin di mode Live SSO
-            const hideBackupTabs = isLiveSupabase() && !currentUser.isSuperAdmin;
-            ['tabNavTambahSiswa', 'tabNavTambahGuru', 'tabNavImport'].forEach(tid => {
-                const tabEl = document.getElementById(tid);
-                if (tabEl) tabEl.classList.toggle('hidden', hideBackupTabs);
-            });
+            populateProfileIdentityCard();
 
             if (currentUser.role === 'siswa') {
                 const infoNama = document.getElementById('infoNama'); if (infoNama) infoNama.innerText = currentUser.nama;
@@ -4796,12 +5258,17 @@ Panduan Singkat Aktivasi:
             }
         }
 
+        // Logout dari SIPENA9 -> tutup sesi SSO (tetap pertahankan kunci HP 30 menit) -> arahkan ke Portal SSO sebelum login
         async function handleLogout() {
+            const isSiswa = currentUser?.role === 'siswa';
             const confirmMsg = isLiveSupabase()
-                ? 'Sesi SSO Anda akan ditutup untuk seluruh aplikasi SMAN 9 Surabaya.'
+                ? (isSiswa
+                    ? `Sesi SSO akan ditutup dan Anda kembali ke halaman Portal SSO. Perangkat ini tetap terikat ke akun Anda hingga masa jeda ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit berakhir (mencegah titip absen).`
+                    : 'Sesi SSO Anda akan ditutup untuk seluruh aplikasi dan kembali ke tampilan Portal SSO sebelum login.')
                 : 'Anda akan keluar dari Mode Preview SIPENA9.';
+
             const res = await Swal.fire({
-                title: 'Keluar Aplikasi?',
+                title: 'Keluar ke Portal SSO?',
                 text: confirmMsg,
                 icon: 'question',
                 showCancelButton: true,
@@ -4811,29 +5278,10 @@ Panduan Singkat Aktivasi:
             });
             if (!res.isConfirmed) return;
 
-            safeRemoveSession('authUser');
-            clearCachedSettings();
-            inMemoryWaSecrets = { WA_API_KEY_10: '', WA_API_KEY_11: '', WA_API_KEY_12: '' };
-            loadedSecretsOk = false;
-            userLocation = '';
-            isLocationValid = false;
-            currentDistance = 0;
-            allAbsensiData = [];
-            currentFilteredData = [];
-            selectedAbsensiIds.clear();
-            closeMobileSidebar();
-
-            if (isLiveSupabase()) {
-                await supabaseClient.auth.signOut();
-                currentSession = null;
-                currentUser = null;
-                showLoginView();
-            } else {
-                currentUser = null;
-                showLoginView();
-            }
+            await performSsoSignOutAndRedirect();
         }
 
+        // Login manual (aktif untuk Mode Preview atau override ?local_login=1)
         async function handleLogin(event) {
             event.preventDefault();
             const rawIdentifier = document.getElementById('loginUsername').value.trim();
@@ -4841,77 +5289,61 @@ Panduan Singkat Aktivasi:
             const deviceId = getLocalDeviceId();
 
             startLoading('Memverifikasi akun...');
-            isHandlingManualLogin = true;
             try {
                 if (!isLiveSupabase()) {
                     setTimeout(() => {
                         endLoading();
                         const fakeUser = mockDB_Users.find(x => x.username === rawIdentifier && x.password === p);
-                        if (fakeUser) {
-                            const safeUser = { ...fakeUser, session_token: deviceId };
-                            delete safeUser.password;
-                            fakeUser.session_token = deviceId;
-                            safeSetSession('authUser', JSON.stringify(safeUser));
-                            currentUser = safeUser;
-                            applyConfigToForm(globalConfig);
-                            showMainApp();
-                            Swal.fire({ icon: 'success', title: 'Login Berhasil', timer: 1000, showConfirmButton: false });
-                        } else {
-                            Swal.fire('Gagal', 'Username/Password salah!', 'error');
+                        if (!fakeUser) {
+                            return Swal.fire('Gagal', 'Username/Password salah!', 'error');
                         }
-                    }, 600);
+                        if (fakeUser.role === 'siswa') {
+                            const cd = checkLocalDeviceCooldownOnly(fakeUser.username);
+                            if (!cd.ok) {
+                                return Swal.fire('Akses Ditolak (Anti Titip Absen)', cd.message, 'error');
+                            }
+                            saveLocalDeviceCooldown(fakeUser.username, deviceId, Date.now() + getCooldownMs());
+                        }
+                        const safeUser = { ...fakeUser, session_token: deviceId };
+                        delete safeUser.password;
+                        fakeUser.session_token = deviceId;
+                        safeSetSession('authUser', JSON.stringify(safeUser));
+                        currentUser = safeUser;
+                        applyConfigToForm(globalConfig);
+                        showMainApp();
+                        Swal.fire({ icon: 'success', title: 'Login Berhasil', timer: 1000, showConfirmButton: false });
+                    }, 500);
                     return;
                 }
 
-                // Cek cooldown lokal perangkat bila login sebagai NIS siswa
+                // Cek cepat cooldown lokal sebelum menembak Auth
                 const isNisAttempt = !rawIdentifier.includes('@');
                 if (isNisAttempt) {
-                    const cd = checkLocalDeviceCooldown(rawIdentifier);
+                    const cd = checkLocalDeviceCooldownOnly(rawIdentifier);
                     if (!cd.ok) {
                         endLoading();
-                        return Swal.fire('Akses Ditolak', cd.message, 'error');
+                        return Swal.fire('Akses Ditolak (Anti Titip Absen)', cd.message, 'error');
                     }
                 }
 
+                isHandlingManualLogin = true;
                 const email = resolveLoginEmail(rawIdentifier);
                 const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: p });
                 if (error) {
+                    isHandlingManualLogin = false;
                     endLoading();
                     return Swal.fire('Login Gagal', error.message || 'Email/NIS atau password salah!', 'error');
                 }
 
-                currentSession = data.session;
-                const resUser = await buildUserFromSsoContext(data.session);
-                if (!resUser.ok) {
-                    endLoading();
-                    await supabaseClient.auth.signOut();
-                    return Swal.fire('Akses Ditolak', resUser.message, 'warning');
+                const ok = await bootActiveSsoSession(data.session, { isManualLogin: true });
+                isHandlingManualLogin = false;
+                if (ok) {
+                    Swal.fire({ icon: 'success', title: 'Login SSO Berhasil', timer: 1000, showConfirmButton: false });
                 }
-
-                currentUser = resUser.user;
-
-                // Simpan cooldown perangkat 30 menit untuk akun siswa
-                if (currentUser.role === 'siswa') {
-                    setLocalDeviceCooldown(currentUser.username, deviceId);
-                    try {
-                        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-                        await supabaseClient
-                            .from('sipena_device_cooldowns')
-                            .upsert({ device_id: deviceId, username: currentUser.username, expires_at: expiresAt }, { onConflict: 'device_id' });
-                    } catch (cdErr) {
-                        console.warn('Sinkron cooldown server dilewati:', cdErr);
-                    }
-                }
-
-                await fetchPengaturan(() => { applyAppLogo(globalConfig.APP_LOGO_URL); });
-                endLoading();
-                showMainApp();
-                Swal.fire({ icon: 'success', title: 'Login SSO Berhasil', timer: 1000, showConfirmButton: false });
             } catch (e) {
+                isHandlingManualLogin = false;
                 endLoading();
                 Swal.fire('Error', String(e), 'error');
-            } finally {
-                isHandlingManualLogin = false;
             }
         }
 
@@ -5022,7 +5454,7 @@ Panduan Singkat Aktivasi:
         }
 
         // =====================================================================
-        // KELOLA PENGGUNA
+        // KELOLA PENGGUNA & RESET KUNCI PERANGKAT
         // =====================================================================
         function applyFilterPengguna() {
             const roleVal = document.getElementById('filterUserRole').value;
@@ -5061,7 +5493,7 @@ Panduan Singkat Aktivasi:
                     populateUserKelasDropdown(allUsersData);
                     applyFilterPengguna();
                     populateDispensasiSiswaDropdown();
-                }, 350);
+                }, 300);
             } else {
                 const res = await apiGetSemuaPengguna();
                 if (res.success) {
@@ -5102,7 +5534,7 @@ Panduan Singkat Aktivasi:
 
                 const checkboxHTML = (!canWriteMaster || isProtected) ? '' : `<input type="checkbox" class="form-check-input m-0 user-checkbox" value="${safeUser}" onchange="cekPilihHapus()">`;
                 const resetDeviceBtn = user.role === 'siswa'
-                    ? `<button class="btn btn-sm btn-warning me-1" onclick="resetDeviceUser(decodeURIComponent('${encodedUser}'))" title="Reset Cooldown Perangkat"><i class="fas fa-unlink"></i></button>`
+                    ? `<button class="btn btn-sm btn-warning me-1" onclick="resetDeviceUser(decodeURIComponent('${encodedUser}'))" title="Reset Kunci Perangkat 30 Menit"><i class="fas fa-unlink"></i></button>`
                     : '';
                 const editDeleteBtns = (!canWriteMaster || isProtected)
                     ? ''
@@ -5116,8 +5548,8 @@ Panduan Singkat Aktivasi:
 
         function resetDeviceUser(username) {
             Swal.fire({
-                title: 'Reset Perangkat?',
-                text: `Kunci cooldown perangkat 30 menit untuk Siswa "${username}" akan dihapus.`,
+                title: 'Reset Kunci Perangkat?',
+                text: `Kunci 1 Akun 1 HP (${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit) di server untuk Siswa "${username}" akan dihapus agar bisa login di perangkat baru.`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#eab308',
@@ -5130,9 +5562,11 @@ Panduan Singkat Aktivasi:
                             endLoading();
                             const u = mockDB_Users.find(x => x.username === username);
                             if (u) u.session_token = '-';
+                            const rec = readLocalDeviceCooldown();
+                            if (rec && rec.username === username) safeRemoveLocal(LOCAL_COOLDOWN_KEY);
                             Swal.fire('Berhasil', 'Kunci perangkat direset (Simulasi)', 'success');
                             loadDaftarPengguna();
-                        }, 600);
+                        }, 500);
                     } else {
                         const res = await apiResetDeviceBinding(username);
                         endLoading();
@@ -5434,9 +5868,13 @@ Panduan Singkat Aktivasi:
             const lng = document.getElementById('set_lng'); if (lng) lng.value = res.SCHOOL_LNG || '112.749000';
             const radius = document.getElementById('set_radius'); if (radius) radius.value = res.MAX_RADIUS || '90';
 
-            const wa10 = document.getElementById('set_waApiKey10'); if (wa10) wa10.value = (res.WA_API_KEY_10 === '-') ? '' : (res.WA_API_KEY_10 || '');
-            const wa11 = document.getElementById('set_waApiKey11'); if (wa11) wa11.value = (res.WA_API_KEY_11 === '-') ? '' : (res.WA_API_KEY_11 || '');
-            const wa12 = document.getElementById('set_waApiKey12'); if (wa12) wa12.value = (res.WA_API_KEY_12 === '-') ? '' : (res.WA_API_KEY_12 || '');
+            if (!isLiveSupabase()) {
+                const wa10 = document.getElementById('set_waApiKey10'); if (wa10) wa10.value = (res.WA_API_KEY_10 === '-') ? '' : (res.WA_API_KEY_10 || '');
+                const wa11 = document.getElementById('set_waApiKey11'); if (wa11) wa11.value = (res.WA_API_KEY_11 === '-') ? '' : (res.WA_API_KEY_11 || '');
+                const wa12 = document.getElementById('set_waApiKey12'); if (wa12) wa12.value = (res.WA_API_KEY_12 === '-') ? '' : (res.WA_API_KEY_12 || '');
+            } else {
+                applySecretsToForm();
+            }
 
             const msgHadir = document.getElementById('set_msgHadir'); if (msgHadir) msgHadir.value = res.MSG_HADIR || '';
             const msgTerlambat = document.getElementById('set_msgTerlambat'); if (msgTerlambat) msgTerlambat.value = res.MSG_TERLAMBAT || '';
@@ -5446,7 +5884,7 @@ Panduan Singkat Aktivasi:
 
             const toggleHadir = document.getElementById('set_toggleHadir');
             if (toggleHadir) {
-                const isActive = (res.TOGGLE_NOTIF_HADIR !== 'Nonaktif');
+                const isActive = (res.TOGGLE_NOTIF_HADIR === 'Aktif');
                 toggleHadir.checked = isActive;
                 document.getElementById('lblToggleHadir').innerText = isActive ? 'ON' : 'OFF';
             }
@@ -5468,11 +5906,6 @@ Panduan Singkat Aktivasi:
         }
 
         async function simpanPengaturan() {
-            const wa10Input = (document.getElementById('set_waApiKey10')?.value || '').trim();
-            const wa11Input = (document.getElementById('set_waApiKey11')?.value || '').trim();
-            const wa12Input = (document.getElementById('set_waApiKey12')?.value || '').trim();
-            const shouldSaveSecrets = loadedSecretsOk || Boolean(wa10Input || wa11Input || wa12Input);
-
             const configData = {
                 APP_LOGO_URL: document.getElementById('set_appLogoUrl').value || '-',
                 ANNOUNCEMENT_TEXT: (document.getElementById('set_announcementText')?.value || '').trim() || DEFAULT_CONFIG.ANNOUNCEMENT_TEXT,
@@ -5488,9 +5921,9 @@ Panduan Singkat Aktivasi:
                 SCHOOL_LAT: document.getElementById('set_lat').value,
                 SCHOOL_LNG: document.getElementById('set_lng').value,
                 MAX_RADIUS: document.getElementById('set_radius').value,
-                WA_API_KEY_10: wa10Input || '-',
-                WA_API_KEY_11: wa11Input || '-',
-                WA_API_KEY_12: wa12Input || '-',
+                WA_API_KEY_10: document.getElementById('set_waApiKey10').value || '-',
+                WA_API_KEY_11: document.getElementById('set_waApiKey11').value || '-',
+                WA_API_KEY_12: document.getElementById('set_waApiKey12').value || '-',
                 TOGGLE_NOTIF_HADIR: document.getElementById('set_toggleHadir').checked ? 'Aktif' : 'Nonaktif',
                 MSG_HADIR: document.getElementById('set_msgHadir').value,
                 MSG_TERLAMBAT: document.getElementById('set_msgTerlambat').value,
@@ -5510,12 +5943,10 @@ Panduan Singkat Aktivasi:
                     Swal.fire('Berhasil', 'Pengaturan disimpan (Simulasi)', 'success');
                 }, 500);
             } else {
-                const res = await apiSimpanSemuaPengaturan(configData, shouldSaveSecrets);
+                const res = await apiSimpanSemuaPengaturan(configData);
                 endLoading();
                 if (res.success) {
-                    globalConfig = shouldSaveSecrets
-                        ? { ...configData }
-                        : { ...stripSecretKeys(configData), ...inMemoryWaSecrets };
+                    globalConfig = { ...globalConfig, ...configData };
                     applyAppLogo(configData.APP_LOGO_URL);
                     updateModeStatusStyles();
                     renderAdminGradeStatusBadges();
@@ -5615,12 +6046,14 @@ Panduan Singkat Aktivasi:
                     item['Status Kehadiran'], item['Koordinat Lokasi'], item['Notif WA']
                 ]);
                 const kelasTitle = currentUser?.role === 'walikelas' ? ` - Kelas ${currentUser.kelas}` : '';
+                const filterWaktu = document.getElementById('filterWaktu');
+                const periodLabel = filterWaktu ? filterWaktu.options[filterWaktu.selectedIndex]?.text || '' : '';
                 doc.setFontSize(15);
                 doc.setTextColor(2, 119, 189);
                 doc.text(`Laporan Rekapitulasi Absensi Siswa - SMAN 9 Surabaya${kelasTitle}`, 14, 15);
                 doc.setFontSize(9.5);
                 doc.setTextColor(100);
-                doc.text(`Dicetak pada: ${new Date().toLocaleString('id-ID')}`, 14, 21.5);
+                doc.text(`Periode: ${periodLabel}  |  Dicetak pada: ${new Date().toLocaleString('id-ID')}`, 14, 21.5);
                 doc.autoTable({
                     head: [tableColumn],
                     body: tableRows,
@@ -5699,8 +6132,13 @@ Panduan Singkat Aktivasi:
         }
 
         // =====================================================================
-        // REKAP LAPORAN & FILTER (TERMASUK FILTER 1 SEMESTER DI SERVER)
+        // REKAP LAPORAN & FILTER (TERMASUK 1 SEMESTER PENUH)
         // =====================================================================
+        function onFilterWaktuChange() {
+            // Memuat ulang dari server agar rentang Semester Ini / Semester Lalu / Semua Waktu selalu akurat
+            loadData();
+        }
+
         function updateRekapSummaryBadges(dataArray) {
             const list = dataArray || [];
             const total = list.length;
@@ -5721,17 +6159,9 @@ Panduan Singkat Aktivasi:
             setTxt('tableCountInfo', total === 0 ? 'Menampilkan 0 data' : `Menampilkan 1–${total} dari ${total} data`);
         }
 
-        function onFilterWaktuChange() {
-            if (isLiveSupabase()) {
-                loadData();
-            } else {
-                applyFilter();
-            }
-        }
-
         function applyFilter() {
             const filterWaktu = document.getElementById('filterWaktu');
-            const filterWaktuVal = filterWaktu ? filterWaktu.value : 'semua';
+            const filterWaktuVal = filterWaktu ? filterWaktu.value : 'semester_ini';
             const filterKelasDropdown = document.getElementById('filterKelas');
             const filterKelasVal = filterKelasDropdown ? filterKelasDropdown.value : 'semua';
             const filterStatusDropdown = document.getElementById('filterStatus');
@@ -5739,12 +6169,13 @@ Panduan Singkat Aktivasi:
             const filterSearchInput = document.getElementById('filterSearch');
             const searchQuery = filterSearchInput ? filterSearchInput.value.trim().toLowerCase() : '';
 
-            const bounds = getFilterDateBounds(filterWaktuVal);
+            const range = getWaktuRangeFilter(filterWaktuVal);
             let filtered = allAbsensiData;
-            if (bounds) {
+
+            if (range.start && range.end) {
                 filtered = filtered.filter(d => {
-                    const dayStr = String(d.timestamp || '').slice(0, 10);
-                    return dayStr >= bounds.startDate && dayStr <= bounds.endDate;
+                    const ts = String(d.timestamp || '').replace('T', ' ').trim();
+                    return ts >= range.start && ts <= range.end;
                 });
             }
 
@@ -5802,8 +6233,9 @@ Panduan Singkat Aktivasi:
         }
 
         async function loadData() {
-            const filterWaktuEl = document.getElementById('filterWaktu');
-            const filterWaktuVal = filterWaktuEl ? filterWaktuEl.value : 'semua';
+            const filterWaktu = document.getElementById('filterWaktu');
+            const filterWaktuVal = filterWaktu ? filterWaktu.value : 'semester_ini';
+
             startLoading('Mengambil data absensi...');
             try {
                 if (!isLiveSupabase()) {
@@ -5823,7 +6255,7 @@ Panduan Singkat Aktivasi:
                             populateKelasDropdown(allAbsensiData);
                         }
                         applyFilter();
-                    }, 350);
+                    }, 300);
                 } else {
                     const res = await apiGetRiwayatAbsen(currentUser.username, currentUser.role, currentUser.kelas, filterWaktuVal);
                     endLoading();
@@ -5839,12 +6271,11 @@ Panduan Singkat Aktivasi:
                             populateKelasDropdown(allAbsensiData);
                         }
                         applyFilter();
+                    } else if (res.isSessionExpired) {
+                        await Swal.fire('Sesi Berakhir', res.message, 'warning');
+                        await performSsoSignOutAndRedirect();
                     } else {
-                        if (res.isSessionExpired) {
-                            Swal.fire('Sesi Berakhir', res.message, 'warning').then(() => { showLoginView(); });
-                        } else {
-                            Swal.fire('Gagal', res.message, 'error');
-                        }
+                        Swal.fire('Gagal', res.message, 'error');
                     }
                 }
             } catch (e) {
@@ -5886,8 +6317,8 @@ Panduan Singkat Aktivasi:
 
                         const getBadge = (label, status) => {
                             if (status === 'Berhasil') return `<div class="badge-target bt-success"><i class="fas fa-check"></i> ${label}: OK</div>`;
-                            if (status === 'Kirim') return `<div class="badge-target bt-skip" title="Notifikasi dikirim non-blocking di latar belakang"><i class="fas fa-paper-plane"></i> ${label}: Terkirim*</div>`;
                             if (status === 'Gagal') return `<div class="badge-target bt-danger"><i class="fas fa-times"></i> ${label}: Gagal</div>`;
+                            if (status === 'Proses') return `<div class="badge-target bt-process"><i class="fas fa-paper-plane"></i> ${label}: Kirim</div>`;
                             return `<div class="badge-target bt-skip"><i class="fas fa-minus"></i> ${label}: Skip</div>`;
                         };
                         notifBadge = `<div class="detail-badge-group">${getBadge('Siswa', sSiswa)}${getBadge('Ortu', sOrtu)}${getBadge('Wali', sWali)}</div>`;
@@ -5912,24 +6343,26 @@ Panduan Singkat Aktivasi:
         }
 
         // =====================================================================
-        // PRESENSI SISWA, GPS, & IZIN (TERINTEGRASI LIBUR PER ANGKATAN)
+        // PRESENSI SISWA, GPS, & IZIN (CEK 1 BARIS HARI INI + ANTI KLIK GANDA)
         // =====================================================================
         async function cekAbsenHariIni() {
-            startLoading('Memeriksa data kehadiran...');
+            startLoading('Memeriksa data kehadiran hari ini...');
             try {
                 if (!isLiveSupabase()) {
                     setTimeout(() => {
                         endLoading();
-                        const historyData = mockDB_Absensi.filter(d => d.username === currentUser.username);
-                        processCekAbsen(historyData);
-                    }, 350);
+                        const todayLocal = getJakartaDateParts().date;
+                        const rec = mockDB_Absensi.find(d => d.username === currentUser.username && String(d.timestamp || '').startsWith(todayLocal)) || null;
+                        processCekAbsen(rec ? [rec] : []);
+                    }, 250);
                 } else {
                     const res = await apiCekAbsenHariIni(currentUser.username);
                     endLoading();
                     if (res.success) {
-                        processCekAbsen(res.data);
+                        processCekAbsen(res.record ? [res.record] : []);
                     } else if (res.isSessionExpired) {
-                        Swal.fire('Sesi Berakhir', res.message, 'warning').then(() => { showLoginView(); });
+                        await Swal.fire('Sesi Berakhir', res.message, 'warning');
+                        await performSsoSignOutAndRedirect();
                     } else {
                         Swal.fire('Gagal', res.message, 'error');
                     }
@@ -5942,7 +6375,7 @@ Panduan Singkat Aktivasi:
 
         function processCekAbsen(historyData) {
             const todayLocal = getJakartaDateParts().date;
-            const hasAbsenToday = historyData.find(d => d.timestamp && d.timestamp.startsWith(todayLocal));
+            const hasAbsenToday = (historyData || []).find(d => d && d.timestamp && String(d.timestamp).startsWith(todayLocal));
 
             const btnContainer = document.getElementById('absenButtonContainer');
             const statusContainer = document.getElementById('absenStatusContainer');
@@ -6033,7 +6466,7 @@ Panduan Singkat Aktivasi:
                     } else if (accuracy > MAX_GPS_ACCURACY) {
                         isLocationValid = false;
                         if (statusEl) statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-signal"></i> Sinyal GPS Terlalu Lemah</span>';
-                        if (gpsAlert) gpsAlert.innerText = `Akurasi Anda ${Math.round(accuracy)}m (Batas maksimal: ${MAX_GPS_ACCURACY}m). Cari area terbuka yang tidak tertutup atap!`;
+                        if (gpsAlert) gpsAlert.innerText = `Akurasi Anda ${Math.round(accuracy)}m (Batas maksimal: ${MAX_GPS_ACCURACY}m). Cari area terbuka lalu tekan Segarkan GPS!`;
                     } else if (currentDistance <= targetRadius) {
                         isLocationValid = true;
                         if (statusEl) statusEl.innerHTML = '<span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Sinyal Asli &amp; Lokasi Valid</span>';
@@ -6043,12 +6476,12 @@ Panduan Singkat Aktivasi:
                         if (statusEl) statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> Di Luar Area Sekolah</span>';
                         if (gpsAlert) gpsAlert.innerText = `Jarak Anda: ${Math.round(currentDistance)}m (Batas maksimal sekolah: ${targetRadius}m). Silakan masuk lebih dekat.`;
                     }
-                    if (btn) btn.disabled = false;
-                    if (btnIzin) btnIzin.disabled = false;
+                    evaluateLocationButtons();
                 },
                 () => {
                     if (statusEl) statusEl.innerHTML = '<span class="text-danger">Gagal mendapat lokasi akurat.</span>';
-                    if (gpsAlert) gpsAlert.innerText = "Pastikan Izin Lokasi (GPS) pada pengaturan browser/HP Anda dalam keadaan 'Izinkan' (Allow).";
+                    if (gpsAlert) gpsAlert.innerText = "Pastikan Izin Lokasi (GPS) pada pengaturan browser/HP Anda dalam keadaan 'Izinkan' (Allow), lalu tekan Segarkan GPS.";
+                    evaluateLocationButtons();
                 },
                 { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
             );
@@ -6074,10 +6507,12 @@ Panduan Singkat Aktivasi:
             if (!isLocationValid && isLiveSupabase()) {
                 if (currentDistance > parseInt(globalConfig.MAX_RADIUS, 10)) {
                     return Swal.fire('Ditolak!', `Jarak Anda terlalu jauh dari sekolah.\n\nJarak Anda: ${Math.round(currentDistance)}m\nBatas Maksimal: ${globalConfig.MAX_RADIUS}m`, 'error');
-                } else {
-                    return Swal.fire('Ditolak!', 'Sinyal terlalu lemah atau Anda terdeteksi menggunakan aplikasi pengubah lokasi (Fake GPS). Cari area terbuka dan matikan aplikasi pihak ketiga.', 'error');
                 }
+                return Swal.fire('Ditolak!', 'Sinyal terlalu lemah atau Anda terdeteksi menggunakan aplikasi pengubah lokasi (Fake GPS). Cari area terbuka dan matikan aplikasi pihak ketiga.', 'error');
             }
+
+            isSubmittingAbsen = true;
+            evaluateLocationButtons();
 
             const payload = {
                 username: currentUser.username,
@@ -6087,20 +6522,15 @@ Panduan Singkat Aktivasi:
                 wa_ortu: currentUser.wa_ortu,
                 wa_walikelas: currentUser.wa_walikelas,
                 lokasi: `${userLocation} (Jarak: ${Math.round(currentDistance)}m)`,
-                sessionToken: currentUser.session_token
+                sessionToken: getLocalDeviceId()
             };
 
-            isSubmittingAbsen = true;
-            const btnDatang = document.getElementById('btnDatang');
-            const btnIzin = document.getElementById('btnIzin');
-            if (btnDatang) btnDatang.disabled = true;
-            if (btnIzin) btnIzin.disabled = true;
-
             startLoading('Menyimpan Absensi...');
-            try {
-                if (!isLiveSupabase()) {
-                    await new Promise(r => setTimeout(r, 500));
-                    const stSiswa = (globalConfig.TOGGLE_NOTIF_HADIR !== 'Nonaktif') ? 'Berhasil' : 'Skip';
+            if (!isLiveSupabase()) {
+                setTimeout(() => {
+                    isSubmittingAbsen = false;
+                    endLoading();
+                    const stSiswa = (globalConfig.TOGGLE_NOTIF_HADIR === 'Aktif') ? 'Berhasil' : 'Skip';
                     const rec = {
                         id: Date.now(),
                         timestamp: getJakartaDateParts().timestamp,
@@ -6114,28 +6544,35 @@ Panduan Singkat Aktivasi:
                         notif_wa: `Siswa:${stSiswa}|Ortu:Skip|Wali:Skip`
                     };
                     mockDB_Absensi.push(rec);
-                    endLoading();
-                    Swal.fire('Berhasil (Simulasi)', 'Absensi tersimpan.', 'success');
+                    saveLocalDeviceCooldown(currentUser.username, payload.sessionToken, Date.now() + getCooldownMs());
+                    updateDeviceLockDisplay();
                     processCekAbsen([rec]);
-                } else {
-                    const res = await apiSimpanAbsen(payload);
-                    endLoading();
-                    if (res.success) {
-                        Swal.fire('Berhasil', res.message, 'success');
-                        if (res.record) processCekAbsen([res.record]);
-                        else cekAbsenHariIni();
-                    } else if (res.isSessionExpired) {
-                        Swal.fire('Akses Ditolak', res.message, 'error').then(() => { showLoginView(); });
-                    } else {
-                        Swal.fire('Gagal', res.message, 'error');
-                    }
-                }
-            } finally {
+                    Swal.fire('Berhasil (Simulasi)', 'Absensi tersimpan.', 'success');
+                }, 400);
+            } else {
+                const res = await apiSimpanAbsen(payload);
                 isSubmittingAbsen = false;
+                endLoading();
+                if (res.success) {
+                    updateDeviceLockDisplay();
+                    processCekAbsen([res.record]);
+                    Swal.fire('Berhasil', res.message, 'success');
+                } else if (res.isDeviceBlocked) {
+                    await rejectDeviceAndReturnToPortal(res.message);
+                } else if (res.isSessionExpired) {
+                    await Swal.fire('Sesi Berakhir', res.message, 'error');
+                    await performSsoSignOutAndRedirect();
+                } else if (res.existingRecord) {
+                    processCekAbsen([res.existingRecord]);
+                    Swal.fire('Sudah Absen', res.message, 'info');
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
             }
         }
 
         function promptIzin() {
+            if (isSubmittingAbsen) return;
             const offInfo = getAppOffInfo(currentUser?.kelas);
             if (offInfo.isOff) {
                 return Swal.fire('Ditolak!', offInfo.reason, 'error');
@@ -6166,6 +6603,9 @@ Panduan Singkat Aktivasi:
                 return Swal.fire('Ditolak!', offInfo.reason, 'error');
             }
 
+            isSubmittingAbsen = true;
+            evaluateLocationButtons();
+
             const payload = {
                 username: currentUser.username,
                 nama: currentUser.nama,
@@ -6174,19 +6614,14 @@ Panduan Singkat Aktivasi:
                 wa_ortu: currentUser.wa_ortu,
                 wa_walikelas: currentUser.wa_walikelas,
                 alasan: alasanIzin,
-                sessionToken: currentUser.session_token
+                sessionToken: getLocalDeviceId()
             };
 
-            isSubmittingAbsen = true;
-            const btnDatang = document.getElementById('btnDatang');
-            const btnIzin = document.getElementById('btnIzin');
-            if (btnDatang) btnDatang.disabled = true;
-            if (btnIzin) btnIzin.disabled = true;
-
             startLoading('Mengirim Pengajuan Izin...');
-            try {
-                if (!isLiveSupabase()) {
-                    await new Promise(r => setTimeout(r, 500));
+            if (!isLiveSupabase()) {
+                setTimeout(() => {
+                    isSubmittingAbsen = false;
+                    endLoading();
                     const rec = {
                         id: Date.now(),
                         timestamp: getJakartaDateParts().timestamp,
@@ -6200,24 +6635,30 @@ Panduan Singkat Aktivasi:
                         notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Berhasil'
                     };
                     mockDB_Absensi.push(rec);
-                    endLoading();
-                    Swal.fire('Berhasil (Simulasi)', 'Izin berhasil dikirimkan ke Wali Kelas & Orang Tua.', 'success');
+                    saveLocalDeviceCooldown(currentUser.username, payload.sessionToken, Date.now() + getCooldownMs());
+                    updateDeviceLockDisplay();
                     processCekAbsen([rec]);
-                } else {
-                    const res = await apiSimpanIzin(payload);
-                    endLoading();
-                    if (res.success) {
-                        Swal.fire('Berhasil', res.message, 'success');
-                        if (res.record) processCekAbsen([res.record]);
-                        else cekAbsenHariIni();
-                    } else if (res.isSessionExpired) {
-                        Swal.fire('Akses Ditolak', res.message, 'error').then(() => { showLoginView(); });
-                    } else {
-                        Swal.fire('Gagal', res.message, 'error');
-                    }
-                }
-            } finally {
+                    Swal.fire('Berhasil (Simulasi)', 'Izin berhasil dikirimkan ke Wali Kelas & Orang Tua.', 'success');
+                }, 400);
+            } else {
+                const res = await apiSimpanIzin(payload);
                 isSubmittingAbsen = false;
+                endLoading();
+                if (res.success) {
+                    updateDeviceLockDisplay();
+                    processCekAbsen([res.record]);
+                    Swal.fire('Berhasil', res.message, 'success');
+                } else if (res.isDeviceBlocked) {
+                    await rejectDeviceAndReturnToPortal(res.message);
+                } else if (res.isSessionExpired) {
+                    await Swal.fire('Sesi Berakhir', res.message, 'error');
+                    await performSsoSignOutAndRedirect();
+                } else if (res.existingRecord) {
+                    processCekAbsen([res.existingRecord]);
+                    Swal.fire('Sudah Tercatat', res.message, 'info');
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
             }
         }
     </script>
