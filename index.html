@@ -13,23 +13,34 @@ Fitur Lengkap yang Tercakup:
    - Saat Logout -> sesi SSO ditutup & otomatis kembali ke tampilan Portal SSO
      sebelum login (../portal/).
    - Tanpa menu/tautan "Lupa Password" mandiri (reset dilakukan Admin di Portal).
-4. Anti Titip Absen (1 Akun 1 HP selama 30 menit):
+   - Terhubung ke pencatat statistik `core_touch_app_access('sipena9')` untuk
+     grafik & daftar pengguna aktif/pasif di halaman `kesehatan-sistem.html`.
+4. Anti Titip Absen (1 Akun 1 HP — durasi dikunci penuh di latar belakang & disembunyikan dari siswa):
    - ID perangkat & masa jeda lokal TIDAK dihapus saat Logout.
    - Verifikasi 2 arah melalui RPC server `sipena_check_and_lock_device`:
      * 1 HP tidak bisa dipakai siswa lain meski sudah logout & login ulang.
      * 1 akun siswa tidak bisa pindah ke HP lain selama masa jeda.
    - Aman untuk pemilik sah HP (placeholder '__other__' tetap dicek ulang ke server).
+   - Seluruh keterangan durasi waktu menit disembunyikan dari sisi siswa.
+   - Perpanjangan kunci perangkat (`refreshExpiry`) hanya dijalankan setelah data
+     presensi/izin benar-benar berhasil tersimpan ke `sipena_absensi`.
    - Admin / Staff / Guru BK dapat mereset kunci perangkat lewat Kelola Pengguna.
-5. Pembatasan Role Ketat & Sinkronisasi Skema SQL Pusat:
+5. Validasi GPS, Anti Fake GPS, & Kejelasan Jarak vs Akurasi Sinyal:
+   - Menampilkan secara terpisah & transparan: Jarak ke Sekolah (radius) dan
+     Akurasi Sinyal GPS (toleransi sinyal maks. 35m) di kartu status maupun
+     notifikasi pop-up penolakan.
+   - Deteksi Fake GPS / Mock Location & WebDriver tetap aktif penuh.
+6. Pembatasan Role Ketat & Sinkronisasi Skema SQL Pusat:
    - Super Admin (`all:admin`) : Akses penuh + kelola `sipena_secrets` & cadangan CRUD.
    - Staff / Guru BK / Admin   : Operasional, rekap sekolah, dispensasi, reset HP.
    - Wali Kelas (mis. X-1)     : HANYA melihat rekap siswa kelas X-1 (read-only).
    - Siswa                     : Validasi GPS, izin/sakit, profil & riwayat pribadi.
-6. Optimasi Skala 1.000 Siswa & Rekap 1 Semester Penuh:
+7. Optimasi Skala 1.000 Siswa & Rekap 1 Semester Penuh:
    - Cek absen harian 1 baris (`apiCekAbsenHariIni`) tanpa tarik riwayat penuh.
    - Cache ringan `sipena_settings` 5 menit di `sessionStorage` (tanpa API Key WA).
    - Simpan presensi/izin lebih dulu + kirim WA non-blocking via Edge Function `send-wa`.
    - Default WA Hadir Tepat Waktu = Nonaktif (hanya Terlambat, Izin, & Alpa).
+   - Normalisasi nomor WA (`628...`) saat menyimpan ke `sipena_absensi`.
    - Rekap Laporan dengan filter server: Hari Ini, 7 Hari Terakhir, Bulan Ini,
      Semester Ini, Semester Lalu, dan Semua Waktu + paginasi cepat.
    - Ekspor Excel & PDF membaca penuh dari `currentFilteredData` (aman saat paginasi).
@@ -1231,7 +1242,7 @@ Fitur Lengkap yang Tercakup:
 
     <!-- VIEW: LOGIN FALLBACK (hanya tampil di Mode Preview, sandbox preview, atau ?local_login=1) -->
     <!-- Pada deployment GitHub Pages normal, tanpa sesi SSO otomatis dialihkan ke Portal SSO sebelum login -->
-    <!-- Sesuai permintaan: tanpa tautan "Lupa Password" mandiri; hubungi Admin / TU SMAN 9 Surabaya -->
+    <!-- Sesuai permintaan: tanpa tautan "Lupa Password" mandiri; hubungi Admin -->
     <div id="loginView" class="login-wrapper hidden">
         <div class="container">
             <div class="row justify-content-center">
@@ -1272,10 +1283,10 @@ Fitur Lengkap yang Tercakup:
                             <div id="ssoDiagBox" class="sso-diag-box mb-3 hidden"></div>
 
                             <div class="text-center mt-1 small text-muted" style="font-size: 0.78rem;">
-                                <i class="fas fa-shield-alt text-success me-1"></i> Anti Titip Absen: 1 Akun 1 HP (30 Menit)
+                                <i class="fas fa-shield-alt text-success me-1"></i> Anti Titip Absen: 1 Akun 1 HP
                             </div>
                             <div class="text-center mt-2 text-muted" style="font-size: 0.72rem;">
-                                Kendala masuk akun? Hubungi <strong>Admin / TU SMAN 9 Surabaya</strong>.
+                                Kendala masuk akun? Hubungi <strong>Admin </strong>.
                             </div>
                         </form>
                     </div>
@@ -1390,7 +1401,7 @@ Fitur Lengkap yang Tercakup:
                     </div>
                     <div class="alert alert-info mb-2 py-2 px-3"><strong>Info Siswa:</strong> Nama: <span id="infoNama"></span> | Kelas: <span id="infoKelas"></span></div>
                     <div id="siswaDeviceLockBadge" class="device-lock-banner mb-3 hidden">
-                        <i class="fas fa-mobile-alt me-1"></i> <span id="siswaDeviceLockText">Anti Titip Absen Aktif: 1 akun 1 HP.</span>
+                        <i class="fas fa-mobile-alt me-1"></i> <span id="siswaDeviceLockText">Anti Titip Absen Aktif: HP ini terikat ke akun Anda (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).</span>
                     </div>
 
                     <div class="text-center mb-3 p-3 p-md-4 soft-panel">
@@ -2148,6 +2159,11 @@ Fitur Lengkap yang Tercakup:
         const LOCAL_COOLDOWN_KEY = 'sipena9_device_cooldown_local';
         const SETTINGS_CACHE_KEY = 'sipena9_settings_cache_v1';
 
+        // Teks standar Anti Titip Absen tanpa membocorkan durasi menit ke sisi siswa
+        const MSG_DEVICE_LOCK_ACTIVE_BANNER = 'Anti Titip Absen Aktif: HP ini terikat ke akun Anda (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).';
+        const MSG_DEVICE_LOCK_OTHER_USER = 'Perangkat HP ini masih terikat ke akun siswa lain. Demi mencegah titip absen, silakan gunakan perangkat masing-masing.';
+        const MSG_ACCOUNT_LOCK_OTHER_DEVICE = 'Akun Anda sedang aktif di perangkat HP lain. Hubungi Admin/Staff TU untuk Reset Perangkat jika Anda baru berganti HP.';
+
         // Konfigurasi Utama SIPENA9
         const SUPABASE_CONFIG = {
             URL: "https://fknhtkvucpywesvjmcsp.supabase.co",
@@ -2158,7 +2174,7 @@ Fitur Lengkap yang Tercakup:
             STUDENT_EMAIL_DOMAIN: "siswa.sman9sby.local",
             // TRUE: saat belum login maupun setelah Logout -> langsung ke tampilan Portal SSO
             AUTO_REDIRECT_TO_PORTAL: true,
-            // Durasi kunci Anti Titip Absen: 1 Akun 1 HP (menit)
+            // Durasi kunci Anti Titip Absen: 1 Akun 1 HP (menit) — aktif di latar belakang & disembunyikan dari siswa
             DEVICE_COOLDOWN_MINUTES: 30,
             // Durasi cache ringan sipena_settings di sessionStorage (5 menit, tanpa API Key WA)
             SETTINGS_CACHE_TTL_MS: 5 * 60 * 1000,
@@ -2321,8 +2337,25 @@ Fitur Lengkap yang Tercakup:
             box.classList.remove('hidden');
         }
 
+        // Pencatat ringan akses terakhir aplikasi untuk grafik `kesehatan-sistem.html` (throttle 30 menit)
+        // Dibungkus Promise.resolve(...) agar aman lintas versi thenable PostgrestBuilder Supabase JS
+        function trackAppAccess(appCode = 'sipena9') {
+            if (!isLiveSupabase()) return;
+            try {
+                const key = `sman9_ping_${appCode}`;
+                const last = Number(safeGetLocal(key) || 0);
+                if (Date.now() - last < 30 * 60 * 1000) return;
+                safeSetLocal(key, String(Date.now()));
+                Promise.resolve(
+                    supabaseClient.rpc('core_touch_app_access', { p_app_code: appCode })
+                ).then(() => {}, () => {});
+            } catch (e) {
+                // Fire-and-forget agar tidak pernah mengganggu akses presensi
+            }
+        }
+
         // =====================================================================
-        // VARIABEL GLOBAL APLIKASI, PAGINASI & GUARD STATUS
+        // VARIABEL GLOBAL APLIKASI, GPS, PAGINASI & GUARD STATUS
         // =====================================================================
         const MAX_GPS_ACCURACY = 35;
         let currentSession = null;
@@ -2330,6 +2363,9 @@ Fitur Lengkap yang Tercakup:
         let userLocation = "";
         let isLocationValid = false;
         let currentDistance = 0;
+        let currentAccuracy = 0;
+        let isFakeGpsDetected = false;
+        let fakeGpsReason = "";
 
         // Guard pencegah panggilan ganda saat boot, login manual, atau klik absen
         let isBooting = false;
@@ -2352,10 +2388,10 @@ Fitur Lengkap yang Tercakup:
 
         // Data simulasi sementara untuk Mode Preview sebelum Supabase dihubungkan
         let mockDB_Absensi = [
-            { id: 1, timestamp: '2026-12-23 06:48:12', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
-            { id: 2, timestamp: '2026-12-24 07:08:40', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Terlambat', lokasi: '-7.2650, 112.7490 (Jarak: 31m)', wa_siswa: '08123456789', wa_ortu: '08198765432', notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Skip' },
-            { id: 3, timestamp: '2026-12-26 06:51:05', username: '25002', nama: 'Dina Putri', kelas: 'XI-1', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '08122334455', wa_ortu: '08199887766', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
-            { id: 4, timestamp: '2026-12-26 06:45:22', username: '25003', nama: 'Raka Pratama', kelas: 'XII-1', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '08133445566', wa_ortu: '08188776655', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' }
+            { id: 1, timestamp: '2026-12-23 06:48:12', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Hadir', lokasi: '-7.2650, 112.7490 (Jarak: 24m)', wa_siswa: '628123456789', wa_ortu: '628198765432', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
+            { id: 2, timestamp: '2026-12-24 07:08:40', username: '25001', nama: 'Andi Susanto', kelas: 'X-1', status: 'Terlambat', lokasi: '-7.2650, 112.7490 (Jarak: 31m)', wa_siswa: '628123456789', wa_ortu: '628198765432', notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Skip' },
+            { id: 3, timestamp: '2026-12-26 06:51:05', username: '25002', nama: 'Dina Putri', kelas: 'XI-1', status: 'Hadir', lokasi: '-7.2649, 112.7489 (Jarak: 19m)', wa_siswa: '628122334455', wa_ortu: '628199887766', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' },
+            { id: 4, timestamp: '2026-12-26 06:45:22', username: '25003', nama: 'Raka Pratama', kelas: 'XII-1', status: 'Hadir', lokasi: '-7.2649, 112.7491 (Jarak: 15m)', wa_siswa: '628133445566', wa_ortu: '628188776655', notif_wa: 'Siswa:Skip|Ortu:Skip|Wali:Skip' }
         ];
 
         let mockDB_Users = [
@@ -2405,8 +2441,9 @@ Fitur Lengkap yang Tercakup:
         const DEFAULT_SYSTEM_FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230277bd'/%3E%3Cpath d='M32 14L12 26v4h40v-4L32 14zm-14 20v14h6V34h-6zm11 0v14h6V34h-6zm11 0v14h6V34h-6zM12 50v4h40v-4H12z' fill='%23ffffff'/%3E%3C/svg%3E";
 
         function applyAppLogo(customUrl) {
-            const hasCustom = customUrl && customUrl !== '-' && String(customUrl).trim() !== '';
-            const safeUrl = hasCustom ? escapeHtml(String(customUrl).trim()) : '';
+            const trimmedUrl = String(customUrl ?? '').trim();
+            const hasCustom = Boolean(trimmedUrl && trimmedUrl !== '-' && !/^(javascript|vbscript):/i.test(trimmedUrl));
+            const safeUrl = hasCustom ? escapeHtml(trimmedUrl) : '';
 
             const loginIcon = document.getElementById('loginIconContainer');
             if (loginIcon) {
@@ -2438,8 +2475,8 @@ Fitur Lengkap yang Tercakup:
 
             const favicon = document.getElementById('appFavicon');
             const appleIcon = document.getElementById('appAppleIcon');
-            if (favicon) favicon.href = hasCustom ? String(customUrl).trim() : DEFAULT_SYSTEM_FAVICON;
-            if (appleIcon) appleIcon.href = hasCustom ? String(customUrl).trim() : DEFAULT_SYSTEM_FAVICON;
+            if (favicon) favicon.href = hasCustom ? trimmedUrl : DEFAULT_SYSTEM_FAVICON;
+            if (appleIcon) appleIcon.href = hasCustom ? trimmedUrl : DEFAULT_SYSTEM_FAVICON;
         }
 
         // =====================================================================
@@ -2498,6 +2535,13 @@ Fitur Lengkap yang Tercakup:
                 finalNomor = '62' + finalNomor;
             }
             return /^628\d{7,13}$/.test(finalNomor) ? finalNomor : '';
+        }
+
+        function formatWaForStorage(nomor) {
+            const norm = normalizeWaNumber(nomor);
+            if (norm) return norm;
+            const raw = String(nomor ?? '').trim();
+            return (raw && raw !== 'undefined') ? raw : '-';
         }
 
         function formatNotifWaPlain(notifStr) {
@@ -2723,11 +2767,12 @@ Fitur Lengkap yang Tercakup:
         }
 
         // =====================================================================
-        // FITUR ANTI TITIP ABSEN: 1 AKUN 1 HP (KUNCI PERANGKAT 30 MENIT)
+        // FITUR ANTI TITIP ABSEN: 1 AKUN 1 HP (KUNCI PERANGKAT DI LATAR BELAKANG)
         // - Tidak ikut terhapus saat Logout (mencegah siswa lain login di HP sama).
         // - Mengecek kunci lokal (localStorage) + kunci server (RPC SECURITY DEFINER).
         // - Placeholder '__other__' diabaikan lokal agar pemilik sah perangkat tetap
         //   bisa diverifikasi ulang ke server dan masuk di HP-nya sendiri.
+        // - Seluruh pesan untuk siswa TIDAK menampilkan durasi menit.
         // =====================================================================
         function getLocalDeviceId() {
             let localId = safeGetLocal(LOCAL_DEVICE_ID_KEY);
@@ -2763,11 +2808,6 @@ Fitur Lengkap yang Tercakup:
             }));
         }
 
-        function formatRemainingMinutes(expiresAtMs) {
-            const diffMs = Math.max(0, Number(expiresAtMs) - Date.now());
-            return Math.max(1, Math.ceil(diffMs / 60000));
-        }
-
         function checkLocalDeviceCooldownOnly(nis) {
             const cleanNis = String(nis || '').trim();
             if (!cleanNis) return { ok: true };
@@ -2779,18 +2819,17 @@ Fitur Lengkap yang Tercakup:
                 rec.username !== cleanNis &&
                 Number(rec.expires_at) > Date.now()
             ) {
-                const mins = formatRemainingMinutes(rec.expires_at);
                 return {
                     ok: false,
                     code: 'device_locked_local',
-                    remainingMinutes: mins,
-                    message: `Perangkat HP ini masih terikat ke akun siswa lain selama ${mins} menit lagi. Demi mencegah titip absen, 1 HP hanya boleh digunakan 1 akun siswa dalam kurun waktu ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit.`
+                    message: MSG_DEVICE_LOCK_OTHER_USER
                 };
             }
             return { ok: true, rec };
         }
 
         // Pemeriksaan menyeluruh 1 Akun 1 HP (lokal + RPC server sipena_check_and_lock_device)
+        // Pesan penolakan dari server yang memuat angka menit otomatis diganti pesan netral tanpa durasi
         async function verifyAndLockStudentDevice(nis, deviceId, { refreshExpiry = false } = {}) {
             const cleanNis = String(nis || '').trim();
             const cleanDev = String(deviceId || getLocalDeviceId()).trim();
@@ -2823,14 +2862,32 @@ Fitur Lengkap yang Tercakup:
 
                     if (!rpcErr && rpcRes && typeof rpcRes.ok === 'boolean') {
                         if (!rpcRes.ok) {
+                            if (rpcRes.code === 'maintenance') {
+                                return {
+                                    ok: false,
+                                    code: 'maintenance',
+                                    message: rpcRes.message || 'Presensi SIPENA9 sedang dibekukan sementara oleh Super Admin.'
+                                };
+                            }
                             if (rpcRes.code === 'device_locked_server' && rpcRes.expires_at) {
                                 saveLocalDeviceCooldown('__other__', cleanDev, new Date(rpcRes.expires_at).getTime());
+                                return {
+                                    ok: false,
+                                    code: 'device_locked_server',
+                                    message: MSG_DEVICE_LOCK_OTHER_USER
+                                };
+                            }
+                            if (rpcRes.code === 'account_locked_other_device') {
+                                return {
+                                    ok: false,
+                                    code: 'account_locked_other_device',
+                                    message: MSG_ACCOUNT_LOCK_OTHER_DEVICE
+                                };
                             }
                             return {
                                 ok: false,
                                 code: rpcRes.code || 'device_locked_server',
-                                remainingMinutes: rpcRes.remaining_minutes,
-                                message: rpcRes.message || 'Perangkat HP ini masih terikat ke akun siswa lain.'
+                                message: rpcRes.message || MSG_DEVICE_LOCK_OTHER_USER
                             };
                         }
                         const expMs = rpcRes.expires_at ? new Date(rpcRes.expires_at).getTime() : targetExpiresMs;
@@ -2850,12 +2907,10 @@ Fitur Lengkap yang Tercakup:
                         const expMs = new Date(devRow.expires_at).getTime();
                         if (!Number.isNaN(expMs) && expMs > Date.now()) {
                             saveLocalDeviceCooldown(devRow.username, cleanDev, expMs);
-                            const mins = formatRemainingMinutes(expMs);
                             return {
                                 ok: false,
                                 code: 'device_locked_server',
-                                remainingMinutes: mins,
-                                message: `Perangkat HP ini masih terikat ke akun siswa lain selama ${mins} menit lagi. Demi mencegah titip absen, silakan gunakan perangkat masing-masing.`
+                                message: MSG_DEVICE_LOCK_OTHER_USER
                             };
                         }
                     }
@@ -2872,13 +2927,10 @@ Fitur Lengkap yang Tercakup:
                             new Date(r.expires_at).getTime() > Date.now()
                         );
                         if (otherActive) {
-                            const expMs = new Date(otherActive.expires_at).getTime();
-                            const mins = formatRemainingMinutes(expMs);
                             return {
                                 ok: false,
                                 code: 'account_locked_other_device',
-                                remainingMinutes: mins,
-                                message: `Akun Anda sedang aktif di perangkat HP lain selama ${mins} menit lagi. Hubungi Admin/Staff TU untuk Reset Perangkat jika Anda baru berganti HP.`
+                                message: MSG_ACCOUNT_LOCK_OTHER_DEVICE
                             };
                         }
 
@@ -2925,17 +2977,11 @@ Fitur Lengkap yang Tercakup:
                 return;
             }
 
-            const rec = readLocalDeviceCooldown();
-            const isLockedHere = rec && rec.username === currentUser.username && Number(rec.expires_at) > Date.now();
-            const mins = isLockedHere ? formatRemainingMinutes(rec.expires_at) : SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES;
-            const infoMsg = isLockedHere
-                ? `Anti Titip Absen Aktif: HP ini terikat ke akun Anda selama \u00b1${mins} menit lagi (siswa lain tidak dapat login/absen di HP ini meskipun Anda logout).`
-                : `Anti Titip Absen Aktif: 1 akun 1 HP dalam kurun waktu ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit.`;
-
+            // Keterangan durasi waktu sengaja disembunyikan dari sisi siswa
             if (banner) banner.classList.remove('hidden');
-            if (textEl) textEl.innerText = infoMsg;
+            if (textEl) textEl.innerText = MSG_DEVICE_LOCK_ACTIVE_BANNER;
             if (profRow) {
-                profRow.innerHTML = `<i class="fas fa-lock text-success me-1"></i> <strong>${escapeHtml(infoMsg)}</strong>`;
+                profRow.innerHTML = `<i class="fas fa-lock text-success me-1"></i> <strong>${escapeHtml(MSG_DEVICE_LOCK_ACTIVE_BANNER)}</strong>`;
             }
         }
 
@@ -2952,7 +2998,7 @@ Fitur Lengkap yang Tercakup:
             await performSsoSignOutAndRedirect('blocked=device');
         }
 
-        // Membersihkan sesi login SSO namun TETAP mempertahankan device ID & kunci 30 menit
+        // Membersihkan sesi login SSO namun TETAP mempertahankan device ID & kunci perangkat
         async function performSsoSignOutAndRedirect(portalQuery = '') {
             isRedirectingToPortal = true;
             clearSettingsCache();
@@ -2960,6 +3006,9 @@ Fitur Lengkap yang Tercakup:
             userLocation = '';
             isLocationValid = false;
             currentDistance = 0;
+            currentAccuracy = 0;
+            isFakeGpsDetected = false;
+            fakeGpsReason = '';
             allAbsensiData = [];
             currentFilteredData = [];
             selectedAbsensiIds.clear();
@@ -3994,7 +4043,7 @@ Fitur Lengkap yang Tercakup:
             }
         }
 
-        // Simpan absensi terlebih dahulu (respons instan), lalu kirim WA secara non-blocking
+        // Simpan absensi terlebih dahulu (respons instan), baru perpanjang kunci HP & kirim WA secara non-blocking
         async function apiSimpanAbsen(dataAbsen) {
             try {
                 const sessionCheck = await apiVerifySessionBeforeAbsen();
@@ -4002,9 +4051,12 @@ Fitur Lengkap yang Tercakup:
                     return { success: false, isSessionExpired: true, message: sessionCheck.message };
                 }
 
-                // Cek & perbarui kunci Anti Titip Absen (1 Akun 1 HP - 30 menit)
-                const deviceCheck = await verifyAndLockStudentDevice(dataAbsen.username, dataAbsen.sessionToken, { refreshExpiry: true });
+                // 1. Cek kunci Anti Titip Absen (tanpa memperpanjang expiry sebelum insert benar-benar sukses)
+                const deviceCheck = await verifyAndLockStudentDevice(dataAbsen.username, dataAbsen.sessionToken, { refreshExpiry: false });
                 if (!deviceCheck.ok) {
+                    if (deviceCheck.code === 'maintenance') {
+                        return { success: false, isMaintenance: true, message: deviceCheck.message };
+                    }
                     return { success: false, isDeviceBlocked: true, message: deviceCheck.message };
                 }
 
@@ -4075,13 +4127,13 @@ Fitur Lengkap yang Tercakup:
                 const notifStatus = `Siswa:${stSiswa}|Ortu:${stOrtu}|Wali:Skip`;
                 const insertPayload = {
                     timestamp: nowParts.timestamp,
-                    username: String(dataAbsen.username || ''),
+                    username: String(dataAbsen.username || '').trim(),
                     nama: String(dataAbsen.nama || ''),
                     kelas: String(dataAbsen.kelas || ''),
                     status,
                     lokasi: String(dataAbsen.lokasi || ''),
-                    wa_siswa: String(waSiswa || ''),
-                    wa_ortu: String(waOrtu || ''),
+                    wa_siswa: formatWaForStorage(waSiswa),
+                    wa_ortu: formatWaForStorage(waOrtu),
                     notif_wa: notifStatus
                 };
 
@@ -4099,7 +4151,10 @@ Fitur Lengkap yang Tercakup:
                     throw error;
                 }
 
-                // Kirim WA non-blocking agar HP siswa langsung selesai tanpa menunggu MoonWA
+                // 2. Perpanjang kunci perangkat SETELAH presensi benar-benar tersimpan di server
+                verifyAndLockStudentDevice(dataAbsen.username, dataAbsen.sessionToken, { refreshExpiry: true }).catch(() => {});
+
+                // 3. Kirim WA non-blocking agar HP siswa langsung selesai tanpa menunggu MoonWA
                 if (waJobs.length > 0) {
                     dispatchWaJobsInBackground(inserted?.id, waJobs);
                 }
@@ -4114,7 +4169,7 @@ Fitur Lengkap yang Tercakup:
             }
         }
 
-        // Simpan izin terlebih dahulu (respons instan), lalu kirim WA ke Wali & Ortu di latar belakang
+        // Simpan izin terlebih dahulu (respons instan), baru perpanjang kunci HP & kirim WA di latar belakang
         async function apiSimpanIzin(dataIzin) {
             try {
                 const sessionCheck = await apiVerifySessionBeforeAbsen();
@@ -4122,9 +4177,12 @@ Fitur Lengkap yang Tercakup:
                     return { success: false, isSessionExpired: true, message: sessionCheck.message };
                 }
 
-                // Cek & perbarui kunci Anti Titip Absen (1 Akun 1 HP - 30 menit)
-                const deviceCheck = await verifyAndLockStudentDevice(dataIzin.username, dataIzin.sessionToken, { refreshExpiry: true });
+                // 1. Cek kunci Anti Titip Absen (tanpa memperpanjang expiry sebelum insert benar-benar sukses)
+                const deviceCheck = await verifyAndLockStudentDevice(dataIzin.username, dataIzin.sessionToken, { refreshExpiry: false });
                 if (!deviceCheck.ok) {
+                    if (deviceCheck.code === 'maintenance') {
+                        return { success: false, isMaintenance: true, message: deviceCheck.message };
+                    }
                     return { success: false, isDeviceBlocked: true, message: deviceCheck.message };
                 }
 
@@ -4189,13 +4247,13 @@ Fitur Lengkap yang Tercakup:
                 const notifStatus = `Siswa:Skip|Ortu:${stOrtu}|Wali:${stWali}`;
                 const insertPayload = {
                     timestamp: nowParts.timestamp,
-                    username: String(dataIzin.username || ''),
+                    username: String(dataIzin.username || '').trim(),
                     nama: String(dataIzin.nama || ''),
                     kelas: String(dataIzin.kelas || ''),
                     status: 'Izin',
                     lokasi: 'Alasan: ' + String(dataIzin.alasan || ''),
-                    wa_siswa: String(waSiswa || ''),
-                    wa_ortu: String(waOrtu || ''),
+                    wa_siswa: formatWaForStorage(waSiswa),
+                    wa_ortu: formatWaForStorage(waOrtu),
                     notif_wa: notifStatus
                 };
 
@@ -4213,6 +4271,10 @@ Fitur Lengkap yang Tercakup:
                     throw error;
                 }
 
+                // 2. Perpanjang kunci perangkat SETELAH izin benar-benar tersimpan di server
+                verifyAndLockStudentDevice(dataIzin.username, dataIzin.sessionToken, { refreshExpiry: true }).catch(() => {});
+
+                // 3. Kirim WA non-blocking
                 if (waJobs.length > 0) {
                     dispatchWaJobsInBackground(inserted?.id, waJobs);
                 }
@@ -4259,8 +4321,8 @@ Fitur Lengkap yang Tercakup:
                             kelas: targetUser.kelas,
                             status: payload.status,
                             lokasi: 'Alasan: ' + payload.alasan,
-                            wa_siswa: targetUser.wa_siswa || '-',
-                            wa_ortu: targetUser.wa_ortu || '-',
+                            wa_siswa: formatWaForStorage(targetUser.wa_siswa),
+                            wa_ortu: formatWaForStorage(targetUser.wa_ortu),
                             notif_wa: 'Sistem:Dispensasi'
                         });
                     }
@@ -5141,7 +5203,7 @@ Fitur Lengkap yang Tercakup:
                 return false;
             }
 
-            // Wajib cek Anti Titip Absen (1 Akun 1 HP - 30 menit) untuk setiap akun SISWA
+            // Wajib cek Anti Titip Absen (1 Akun 1 HP) untuk setiap akun SISWA
             if (resUser.user.role === 'siswa') {
                 const deviceCheck = await verifyAndLockStudentDevice(
                     resUser.user.username,
@@ -5150,12 +5212,25 @@ Fitur Lengkap yang Tercakup:
                 );
                 if (!deviceCheck.ok) {
                     endLoading();
+                    if (deviceCheck.code === 'maintenance') {
+                        await Swal.fire({
+                            icon: 'warning',
+                            title: 'Sistem Sedang Dibatasi',
+                            text: deviceCheck.message,
+                            confirmButtonText: 'Kembali ke Portal SSO',
+                            confirmButtonColor: '#0277bd',
+                            allowOutsideClick: false
+                        });
+                        await performSsoSignOutAndRedirect();
+                        return false;
+                    }
                     await rejectDeviceAndReturnToPortal(deviceCheck.message);
                     return false;
                 }
             }
 
             currentUser = resUser.user;
+            trackAppAccess('sipena9');
             showSsoDiag('');
             await fetchPengaturan(() => { applyAppLogo(globalConfig.APP_LOGO_URL); });
             endLoading();
@@ -5400,12 +5475,12 @@ Fitur Lengkap yang Tercakup:
             }
         }
 
-        // Logout dari SIPENA9 -> tutup sesi SSO (tetap pertahankan kunci HP 30 menit) -> arahkan ke Portal SSO sebelum login
+        // Logout dari SIPENA9 -> tutup sesi SSO (tetap pertahankan kunci HP tanpa bocorkan durasi) -> arahkan ke Portal SSO sebelum login
         async function handleLogout() {
             const isSiswa = currentUser?.role === 'siswa';
             const confirmMsg = isLiveSupabase()
                 ? (isSiswa
-                    ? `Sesi SSO akan ditutup dan Anda kembali ke halaman Portal SSO. Perangkat ini tetap terikat ke akun Anda hingga masa jeda ${SUPABASE_CONFIG.DEVICE_COOLDOWN_MINUTES} menit berakhir (mencegah titip absen).`
+                    ? 'Sesi SSO akan ditutup dan Anda kembali ke halaman Portal SSO. Perangkat ini tetap terikat ke akun Anda untuk mencegah titip absen.'
                     : 'Sesi SSO Anda akan ditutup untuk seluruh aplikasi dan kembali ke tampilan Portal SSO sebelum login.')
                 : 'Anda akan keluar dari Mode Preview SIPENA9.';
 
@@ -5582,8 +5657,8 @@ Fitur Lengkap yang Tercakup:
                                     kelas: targetUser.kelas,
                                     status: payload.status,
                                     lokasi: 'Alasan: ' + payload.alasan,
-                                    wa_siswa: targetUser.wa_siswa || '-',
-                                    wa_ortu: targetUser.wa_ortu || '-',
+                                    wa_siswa: formatWaForStorage(targetUser.wa_siswa),
+                                    wa_ortu: formatWaForStorage(targetUser.wa_ortu),
                                     notif_wa: 'Sistem:Dispensasi'
                                 });
                             }
@@ -6605,7 +6680,8 @@ Fitur Lengkap yang Tercakup:
         }
 
         // =====================================================================
-        // PRESENSI SISWA, GPS, & IZIN (CEK 1 BARIS HARI INI + ANTI KLIK GANDA)
+        // PRESENSI SISWA, GPS, ANTI FAKE GPS & IZIN
+        // (Menampilkan Jarak ke Sekolah & Akurasi Sinyal GPS secara terpisah & jelas)
         // =====================================================================
         async function cekAbsenHariIni() {
             startLoading('Memeriksa data kehadiran hari ini...');
@@ -6685,6 +6761,9 @@ Fitur Lengkap yang Tercakup:
 
             const offInfo = getAppOffInfo(currentUser?.kelas);
             if (offInfo.isOff) {
+                isLocationValid = false;
+                isFakeGpsDetected = false;
+                fakeGpsReason = '';
                 if (statusEl) statusEl.innerHTML = `<span class="text-danger"><i class="fas fa-calendar-times me-1"></i> ${escapeHtml(offInfo.title)}</span>`;
                 if (coordsEl) coordsEl.innerText = '-';
                 if (gpsAlert) gpsAlert.innerText = offInfo.reason;
@@ -6694,6 +6773,8 @@ Fitur Lengkap yang Tercakup:
             }
 
             if (!navigator.geolocation) {
+                isLocationValid = false;
+                userLocation = '';
                 if (statusEl) statusEl.innerHTML = '<span class="text-danger">Browser tidak mendukung lokasi</span>';
                 return;
             }
@@ -6704,10 +6785,27 @@ Fitur Lengkap yang Tercakup:
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     const accuracy = position.coords.accuracy;
+                    const schoolLat = parseFloat(globalConfig.SCHOOL_LAT);
+                    const schoolLng = parseFloat(globalConfig.SCHOOL_LNG);
+                    const targetRadiusRaw = parseInt(globalConfig.MAX_RADIUS, 10);
+                    const targetRadius = Number.isFinite(targetRadiusRaw) && targetRadiusRaw > 0 ? targetRadiusRaw : 90;
+
                     userLocation = `${lat}, ${lng}`;
-                    currentDistance = calculateDistance(lat, lng, parseFloat(globalConfig.SCHOOL_LAT), parseFloat(globalConfig.SCHOOL_LNG));
-                    const targetRadius = parseInt(globalConfig.MAX_RADIUS, 10);
-                    if (coordsEl) coordsEl.innerText = `Koordinat: ${userLocation} | Akurasi: ${Math.round(accuracy)}m`;
+                    currentAccuracy = accuracy;
+                    currentDistance = calculateDistance(
+                        lat,
+                        lng,
+                        Number.isFinite(schoolLat) ? schoolLat : -7.265000,
+                        Number.isFinite(schoolLng) ? schoolLng : 112.749000
+                    );
+
+                    const roundedDist = Math.round(currentDistance);
+                    const roundedAcc = Math.round(accuracy);
+
+                    // Tampilkan Koordinat, Jarak ke sekolah, dan Akurasi sinyal GPS secara terpisah agar tidak membingungkan
+                    if (coordsEl) {
+                        coordsEl.innerText = `Koordinat: ${userLocation} | Jarak: ${roundedDist}m | Akurasi GPS: ${roundedAcc}m`;
+                    }
                     if (gpsAlert) gpsAlert.innerText = '';
 
                     let isFakeGps = false;
@@ -6721,6 +6819,9 @@ Fitur Lengkap yang Tercakup:
                         fakeReason = 'Terdeteksi penggunaan Script Otomatis.';
                     }
 
+                    isFakeGpsDetected = isFakeGps;
+                    fakeGpsReason = fakeReason;
+
                     if (isFakeGps) {
                         isLocationValid = false;
                         if (statusEl) statusEl.innerHTML = '<span class="text-danger fw-bold"><i class="fas fa-ban"></i> TERDETEKSI FAKE GPS!</span>';
@@ -6728,20 +6829,32 @@ Fitur Lengkap yang Tercakup:
                     } else if (accuracy > MAX_GPS_ACCURACY) {
                         isLocationValid = false;
                         if (statusEl) statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-signal"></i> Sinyal GPS Terlalu Lemah</span>';
-                        if (gpsAlert) gpsAlert.innerText = `Akurasi Anda ${Math.round(accuracy)}m (Batas maksimal: ${MAX_GPS_ACCURACY}m). Cari area terbuka lalu tekan Segarkan GPS!`;
+                        if (gpsAlert) {
+                            const distNote = roundedDist > targetRadius
+                                ? ` • Jarak ke sekolah: ${roundedDist}m (di luar batas maks: ${targetRadius}m).`
+                                : ` • Jarak ke sekolah: ${roundedDist}m (di dalam batas maks: ${targetRadius}m).`;
+                            gpsAlert.innerText = `Akurasi sinyal GPS Anda ${roundedAcc}m (Batas maks: ${MAX_GPS_ACCURACY}m)${distNote} Cari area terbuka lalu tekan Segarkan GPS!`;
+                        }
                     } else if (currentDistance <= targetRadius) {
                         isLocationValid = true;
                         if (statusEl) statusEl.innerHTML = '<span class="text-success fw-bold"><i class="fas fa-check-circle"></i> Sinyal Asli &amp; Lokasi Valid</span>';
-                        if (gpsAlert) gpsAlert.innerHTML = `<span class="text-success">Jarak Anda: ${Math.round(currentDistance)} Meter dari titik tengah sekolah.</span>`;
+                        if (gpsAlert) gpsAlert.innerHTML = `<span class="text-success">Jarak Anda: ${roundedDist}m dari titik tengah sekolah (Batas: ${targetRadius}m • Akurasi sinyal: ${roundedAcc}m).</span>`;
                     } else {
                         isLocationValid = false;
                         if (statusEl) statusEl.innerHTML = '<span class="text-danger"><i class="fas fa-times-circle"></i> Di Luar Area Sekolah</span>';
-                        if (gpsAlert) gpsAlert.innerText = `Jarak Anda: ${Math.round(currentDistance)}m (Batas maksimal sekolah: ${targetRadius}m). Silakan masuk lebih dekat.`;
+                        if (gpsAlert) gpsAlert.innerText = `Jarak Anda: ${roundedDist}m (Batas maksimal sekolah: ${targetRadius}m • Akurasi sinyal: ${roundedAcc}m). Silakan masuk lebih dekat.`;
                     }
                     evaluateLocationButtons();
                 },
                 () => {
+                    isLocationValid = false;
+                    userLocation = '';
+                    currentDistance = 0;
+                    currentAccuracy = 0;
+                    isFakeGpsDetected = false;
+                    fakeGpsReason = '';
                     if (statusEl) statusEl.innerHTML = '<span class="text-danger">Gagal mendapat lokasi akurat.</span>';
+                    if (coordsEl) coordsEl.innerText = '';
                     if (gpsAlert) gpsAlert.innerText = "Pastikan Izin Lokasi (GPS) pada pengaturan browser/HP Anda dalam keadaan 'Izinkan' (Allow), lalu tekan Segarkan GPS.";
                     evaluateLocationButtons();
                 },
@@ -6766,11 +6879,38 @@ Fitur Lengkap yang Tercakup:
                 return Swal.fire('Ditolak!', offInfo.reason, 'error');
             }
 
+            if (isLiveSupabase() && !userLocation) {
+                return Swal.fire('Lokasi Belum Siap', 'Titik GPS belum terbaca. Pastikan Izin Lokasi aktif lalu tekan tombol Segarkan GPS.', 'warning');
+            }
+
+            const targetRadiusRaw = parseInt(globalConfig.MAX_RADIUS, 10);
+            const targetRadius = Number.isFinite(targetRadiusRaw) && targetRadiusRaw > 0 ? targetRadiusRaw : 90;
+            const roundedDist = Math.round(currentDistance);
+            const roundedAcc = Math.round(currentAccuracy);
+
             if (!isLocationValid && isLiveSupabase()) {
-                if (currentDistance > parseInt(globalConfig.MAX_RADIUS, 10)) {
-                    return Swal.fire('Ditolak!', `Jarak Anda terlalu jauh dari sekolah.\n\nJarak Anda: ${Math.round(currentDistance)}m\nBatas Maksimal: ${globalConfig.MAX_RADIUS}m`, 'error');
+                if (isFakeGpsDetected) {
+                    return Swal.fire({
+                        icon: 'error',
+                        title: 'Ditolak!',
+                        html: `${escapeHtml(fakeGpsReason || 'Terdeteksi manipulasi lokasi (Fake GPS).')}<br><br>Harap matikan aplikasi Fake GPS lalu tekan <b>Segarkan GPS</b>.`
+                    });
                 }
-                return Swal.fire('Ditolak!', 'Sinyal terlalu lemah atau Anda terdeteksi menggunakan aplikasi pengubah lokasi (Fake GPS). Cari area terbuka dan matikan aplikasi pihak ketiga.', 'error');
+                if (currentDistance > targetRadius) {
+                    const weakNote = currentAccuracy > MAX_GPS_ACCURACY
+                        ? `<br><br><small class="text-danger"><b>Catatan:</b> Sinyal GPS juga masih lemah (${roundedAcc}m, batas maks: ${MAX_GPS_ACCURACY}m). Cari area terbuka lalu tekan Segarkan GPS.</small>`
+                        : '';
+                    return Swal.fire({
+                        icon: 'error',
+                        title: 'Ditolak!',
+                        html: `Jarak Anda terlalu jauh dari sekolah.<br><br><b>Jarak Anda:</b> ${roundedDist}m (Batas Maksimal: ${targetRadius}m)<br><b>Akurasi Sinyal GPS:</b> ${roundedAcc}m (Batas Maksimal: ${MAX_GPS_ACCURACY}m)${weakNote}`
+                    });
+                }
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Ditolak!',
+                    html: `Sinyal GPS terlalu lemah untuk validasi presensi.<br><br><b>Akurasi Sinyal GPS:</b> ${roundedAcc}m (Batas Maksimal: ${MAX_GPS_ACCURACY}m)<br><b>Jarak ke Sekolah:</b> ${roundedDist}m (Batas Maksimal: ${targetRadius}m)<br><br>Cari area terbuka lalu tekan <b>Segarkan GPS</b>.`
+                });
             }
 
             isSubmittingAbsen = true;
@@ -6783,7 +6923,7 @@ Fitur Lengkap yang Tercakup:
                 wa_siswa: currentUser.wa_siswa,
                 wa_ortu: currentUser.wa_ortu,
                 wa_walikelas: currentUser.wa_walikelas,
-                lokasi: `${userLocation} (Jarak: ${Math.round(currentDistance)}m)`,
+                lokasi: `${userLocation} (Jarak: ${roundedDist}m)`,
                 sessionToken: getLocalDeviceId()
             };
 
@@ -6801,8 +6941,8 @@ Fitur Lengkap yang Tercakup:
                         kelas: currentUser.kelas,
                         status: 'Hadir',
                         lokasi: userLocation || 'Simulasi',
-                        wa_siswa: currentUser.wa_siswa,
-                        wa_ortu: currentUser.wa_ortu,
+                        wa_siswa: formatWaForStorage(currentUser.wa_siswa),
+                        wa_ortu: formatWaForStorage(currentUser.wa_ortu),
                         notif_wa: `Siswa:${stSiswa}|Ortu:Skip|Wali:Skip`
                     };
                     mockDB_Absensi.push(rec);
@@ -6819,6 +6959,8 @@ Fitur Lengkap yang Tercakup:
                     updateDeviceLockDisplay();
                     processCekAbsen([res.record]);
                     Swal.fire('Berhasil', res.message, 'success');
+                } else if (res.isMaintenance) {
+                    Swal.fire('Sistem Sedang Dibatasi', res.message, 'warning');
                 } else if (res.isDeviceBlocked) {
                     await rejectDeviceAndReturnToPortal(res.message);
                 } else if (res.isSessionExpired) {
@@ -6892,8 +7034,8 @@ Fitur Lengkap yang Tercakup:
                         kelas: currentUser.kelas,
                         status: 'Izin',
                         lokasi: 'Alasan: ' + alasanIzin,
-                        wa_siswa: currentUser.wa_siswa,
-                        wa_ortu: currentUser.wa_ortu,
+                        wa_siswa: formatWaForStorage(currentUser.wa_siswa),
+                        wa_ortu: formatWaForStorage(currentUser.wa_ortu),
                         notif_wa: 'Siswa:Skip|Ortu:Berhasil|Wali:Berhasil'
                     };
                     mockDB_Absensi.push(rec);
@@ -6910,6 +7052,8 @@ Fitur Lengkap yang Tercakup:
                     updateDeviceLockDisplay();
                     processCekAbsen([res.record]);
                     Swal.fire('Berhasil', res.message, 'success');
+                } else if (res.isMaintenance) {
+                    Swal.fire('Sistem Sedang Dibatasi', res.message, 'warning');
                 } else if (res.isDeviceBlocked) {
                     await rejectDeviceAndReturnToPortal(res.message);
                 } else if (res.isSessionExpired) {
